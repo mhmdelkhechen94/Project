@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Briefing View · Operations report</title>
+<style>
+  :root { --bg: #e2e5ea; --panel: #fff; --text: #1f2937; --muted: #6b7280; --line: #e2e6ec; --accent: #3b62a8;
+          --green: #15803d; --green-bg: #dcfce7; --amber: #b45309; --amber-bg: #fef3c7; --red: #b91c1c; --red-bg: #fee2e2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14.5px/1.5 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 18px 60px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
+  .eyebrow { font: 800 11px/1 "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+  .card, .kpi { box-shadow: 0 1px 2px rgba(17,24,39,.05), 0 4px 14px rgba(17,24,39,.04); }
+  .bar { background: #8aa4d6; } .bar.r { background: #e8a3a3; } .sub { color: var(--muted); margin: 2px 0 0; font-size: 13.5px; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+  .seg button { border: 0; background: none; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--text); color: #fff; }
+  select, .btn { font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
+  .btn.pri { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .btn:focus-visible, .seg button:focus-visible, select:focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 6px 0 16px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .kpi .l { color: var(--muted); font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .kpi .v { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .kpi .d { font-size: 12.5px; color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 8px; font-size: 16px; }
+  .note { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+  .tw { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; cursor: pointer; user-select: none; }
+  th[aria-sort] { color: var(--text); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.tot td { font-weight: 700; border-top: 2px solid var(--line); }
+  .bar { display: inline-block; height: 8px; border-radius: 4px; background: #93c5fd; vertical-align: middle; margin-left: 6px; }
+  .bar.r { background: #fca5a5; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .pill.red { background: var(--red-bg); color: var(--red); } .pill.amber { background: var(--amber-bg); color: var(--amber); } .pill.green { background: var(--green-bg); color: var(--green); }
+  .empty { padding: 40px 10px; text-align: center; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+  @media print { body { background: #fff; } .ctl, .noprint { display: none !important; } .card, .kpi { break-inside: avoid; box-shadow: none; } main { padding: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="eyebrow">CaterInsight · Operations · Briefing View</div>
+      <h1>Operations report</h1>
+      <p class="sub" id="sub">Loading…</p>
+    </div>
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="Brand" id="brands"></div>
+      <select id="range" aria-label="Period">
+        <option value="7">Last 7 nights</option>
+        <option value="14">Last 14 nights</option>
+        <option value="30">Last 30 nights</option>
+        <option value="1">Last night</option>
+      </select>
+      <button type="button" class="btn" id="csv">Download CSV</button>
+      <button type="button" class="btn pri" id="print">Print / PDF</button>
+    </div>
+  </header>
+  <div id="out"><div class="empty">Loading…</div></div>
+</main>
+<script src="report.js"></script>
+</body>
+</html>

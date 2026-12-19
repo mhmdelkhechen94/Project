@@ -1,0 +1,264 @@
+BRIEFING VIEW 4.48.0 - INSTALL / UPDATE / DAILY USE
+===================================================
+
+THIS ZIP (4.48.0, Dec 16 2026)
+- NEW: nightly step logs by email, sent from the MANAGER'S PC (not a working PC).
+  1. Links editor > Email tab > "Nightly step logs (00:20)": tick it, type your address, Save.
+  2. On YOUR PC (Outlook desktop open, shared drive reachable), run ONCE from the Briefing View
+     folder:  Setup_Briefing_Email.bat logs   (it makes the task "BriefingView Logs Email").
+     At the end it offers a test email (type Y).
+  3. Nothing to do on the working PCs: every responsible PC with its Health page (sync) open
+     and connected saves its own step log at 00:15 in sync\mail\logs\<night>\.
+     To test now, press "Save the step log now" on a responsible PC's Health page.
+  Every night at 00:20 you get one email: a zip with every PC's log (last 26 hours) and, in the
+  email itself, a table per PC: work done and every problem (with the first example). A PC with
+  no log by 00:30 is named in red. If your PC was off, the missed nights come the next time it
+  is on (last 7 nights). Stop it: Setup_Briefing_Email.bat logs remove
+
+4.47.0 (Dec 16 2026)
+- Fast mode, 3 switches per brand in the Toters Links Editor (Fast mode row), all OFF until you
+  switch them on:
+  * Toters fast mode: items AND modifiers, turning OFF AND ON (ON sets stock 1, same as pressing
+    Available by hand). Every answer is checked; anything not proven is clicked the normal way.
+  * Weevi fast mode: items AND options, turning OFF AND ON. Weevi is read again after; anything
+    not done is done the normal way. The 00:10 night job stays the normal way.
+  * Weevi fast delivery time: Busy / Busy minutes / zones saved directly (no Location Settings
+    window). Right after, EVERY other branch setting is compared with before. If anything else
+    changed, the original branch record is sent back at once, an alert is shown, and this PC goes
+    back to the normal way until you switch the switch OFF and ON again. Zones proof as always.
+  Step log lines: direct, direct-item, direct-weevi, fast-span, fast-span-restore.
+
+4.46.0 (Dec 16 2026)
+- NEW: Toters fast turn-off. Switch "Toters fast turn-off" ON for a brand in the Toters Links
+  Editor (Fast mode row), Save. Items are then turned OFF in Toters in about 1 second each,
+  without opening Toters' windows (the same request Toters' own page sends for "Unavailable
+  Today" + "Update only in this store"). Only items, only turning OFF, only that branch's store.
+  Anything it cannot do for sure (a name on 2 rows, hidden, not found, an unexpected answer)
+  is clicked the normal way right after. Modifiers and turning ON are still clicked.
+  OFF by default. Step log lines: direct / direct-item.
+- NEW: Weevi fast turn-off. Switch "Weevi fast turn-off" ON for a brand (same Fast mode row).
+  Items (Make Sold Out In Branch) and options (Make Unavailable In Branch) are then done with
+  Weevi's own request in under a second, no window, Dine-In copies included, published only.
+  Weevi is read again right after: anything not sold out yet is done the normal way.
+  Turning OFF only: turning ON and the 00:10 night job are unchanged. OFF by default.
+  Step log line: direct-weevi.
+
+4.45.1 (Dec 16 2026)
+- Toters / Weevi tab that crashes or freezes is replaced by itself. About every minute the
+  extension asks its Toters tab and its Weevi tab "are you OK?". Crashed ("Aw, Snap"), frozen,
+  error page, stuck loading, or a job that did nothing for 8 min (2 checks in a row), or Toters /
+  Weevi not opening although signed in: a new tab opens in the same place, the old one is
+  closed, and the work continues there (automatic jobs, the 00:10 night job, delivery times,
+  and an agent's job from the last 15 min). Never while an agent is in a Confirm / Apply window,
+  never when signed out (written to the log instead: sign in by hand), at most 3 times an hour.
+- Automatic Toters job no longer stops on one item. Before, one Toters hiccup ("The stores
+  window did not open", a window that would not close) ended the whole job and every item
+  after it stayed ON (Dec 14: DD Ashrafieh Whole Rotisserie Herbs / Whole Rotisserie Chilli /
+  Half Rotisserie Chilli left ON). Now it closes Toters' windows, tries that item once more,
+  then goes on with the rest.
+- A second Toters job for the same store no longer cuts into a running automatic job.
+- Weevi: every check now asks Weevi's server. Before, the extension trusted the list
+  already open in the Weevi tab, which changes on Apply even when Weevi did not save. So
+  "✓ Back in stock" / "✓ Sold out" could show for a change that never happened, and the
+  night job pressed by hand (Dec 16 00:18 / 00:21, DD) read the old list, saw rotisserie
+  "in stock" and changed nothing.
+- Weevi names with accents now match: "Dark Chocolate Éclair" = "Dark Chocolate Eclair",
+  "Bûche" = "Buche" (Dec 15 BT Broumana: 2 of 4 items were "not in Weevi" and stayed ON).
+- Delivery time: when a Weevi SAVE did not go through, it is typed again after 6 min
+  (was 25 min: Dec 15 RD BDC2 stayed at 35 instead of 45 for 25 min, and BDC2 / MDC stayed
+  raised for 30 min after the time ended).
+- Toters: an automatic job no longer cuts into an agent's job running in the same tab, and an
+  agent's button no longer cuts into an automatic job (each waits up to 4 min for the other).
+- Step log keeps 4000 lines per part (was 1500: the RD auto PC's Toters log covered only the
+  last 3 hours), and the every-10-min repeat lines are no longer written.
+- Step log: every 86 / 68 the auto PC sees is written once (linked or not, done or not),
+  and each automatic run lists its rows, so a missed 86 can be traced from the log.
+
+4.45.0 (Dec 14 2026)
+- Email: several emails, each with its own people. Links editor -> Email tab: every card is
+  one email (name it, e.g. "BT team"): its own To / CC, subject, text, times and briefings.
+  "+ Add another email" adds a card; "Remove" deletes one. Your current email becomes
+  "Email 1" by itself. Same sending PC and setup, nothing to run again.
+
+4.44.2 (Dec 14 2026)
+- Briefing picture (download and email): long item names are written in full on two or
+  three lines, instead of being cut with "...". The briefing screen itself is unchanged.
+
+4.44.1 (Dec 14 2026)
+- Email: new "Email text" box in the links editor (Email tab): your own message above the
+  pictures ({date} {time} {brands} filled in; empty line = new paragraph). The line
+  "Sent automatically by Briefing View" is gone.
+
+4.44.0 (Dec 14 2026)
+- NEW: the briefing picture by EMAIL, sent automatically by the Outlook app of one PC.
+  1. Links editor -> Email tab: switch it ON, choose "Send from PC" (it must be in the PCs
+     list), To / CC, subject ({date} {time} {brands} are filled in), the times, and which
+     briefings go in the email. Save.
+  2. On that PC, ONCE: double-click Setup_Briefing_Email.bat (in the Briefing View folder).
+     It makes the Windows scheduled task "BriefingView Email" (checks every minute, no
+     window) and can send a test email right away.
+  3. Keep open on that PC: Outlook, the chosen briefing pages, and the Health page (sync).
+  At each time every chosen briefing makes its picture; one email goes out with all of them
+  (shown in the email and attached). If a briefing page is not open, the email still goes
+  after 5 min and says which one is missing. Health page: "Briefing email: Ready" and the
+  last email sent. Briefing gear -> "Email the picture now" (on that PC) sends one right away.
+  If Outlook asks "A program is trying to send an e-mail", IT must allow programmatic access
+  in Outlook (Trust Center) once, or the emails cannot go by themselves.
+  Stop emailing from a PC: Setup_Briefing_Email.bat remove
+  Files: sync\mail\outbox (waiting), sent (14 days), failed (30 days), mail_log.txt.
+
+4.43.2
+- NEW: "Not linked" alert. When a branch writes an 86 that is linked to NOTHING (no Toters item,
+  no Toters modifier, no Weevi option in the links editor), nothing would be turned off.
+  Now (responsible PCs only): a purple "Not linked" tag on that row, a line in the corner card,
+  and one 5 s pop-up per item. It goes away as soon as you link it in the editor and Save.
+  Only for branches on Toters or Weevi; yesterday's 86s are ignored.
+- Every Chrome pop-up closes by itself after 5 seconds, on every PC (none stays on screen).
+- Critical alerts also stay in a SMALL card in the bottom-right corner of the briefing, on the
+  responsible PCs only: an 86 not turned off / back-in-stock not turned on after 5 min,
+  Toters / Weevi not matching the briefing, Weevi zones wrong. No blinking, no sound.
+  Click a line to jump to the item; ✕ dismisses it; "–" folds the card into a small
+  "⚠ N to check" pill (remembered). A line leaves by itself when the item is done.
+  Agents' PCs never see it.
+
+4.42.9
+- New tab icon: purple list icon when all is fine; the whole icon turns RED with the number of
+  86 items in big digits (readable on the tab); AMBER "!" when the briefing stops refreshing.
+
+4.42.8 - bug fixes after a full code review
+- Folder "BriefingView": the WHOLE extension. Drag the zip onto Update_BriefingView.bat
+  (or copy everything inside the folder into the BriefingView folder on the shared drive,
+  "Replace the files in the destination"). It has no toters-links.json and no sync folder.
+- Toters_Links_Editor.html: put it where you keep the editor now, replacing the old one.
+- Fixed:
+  1. Links editor -> Normal times: "Main zone in Weevi" / "Zone normal time" now really
+     reach the extension (before, they were saved but never used: the built-in list was).
+  2. Linked delivery times now work when ONE PC is the auto PC of both brands
+     (e.g. RD + DD on the same PC: DD Achrafieh now follows RD BDC1).
+  3. Any change in the links file (normal times, zones, linked times, auto PC) reaches the
+     briefing pages within a minute, even when the file's date did not change.
+  4. Weevi delivery times: a slow Weevi could start a second run in the same tab while the
+     first was still typing in the branch form. Now one run at a time, always.
+  5. Night report + Health panel: on a PC that is auto PC of several brands, each brand
+     shows only its own branches and failures (before, RD listed DD / BT branches too).
+  6. Step log: the 4 briefing pages no longer overwrite each other's log lines.
+  7. Toters checklist: an item already done is no longer relabelled "not found".
+  8. DD / BT briefing settings: the "Return to normal" help text said "RD".
+  9. Links editor: renaming an ingredient to empty no longer shows "undefined"; "last saved"
+     is correct when editing Deek Duke / Bartartine; Excel import keeps the BT bakery flag.
+
+
+THE ONE RULE FOR UPDATES
+The folder Chrome loads (e.g. W:\New\BriefingView) must DIRECTLY contain
+manifest.json, briefing.js, background.js ... (not a BriefingView folder inside it).
+chrome://extensions -> Briefing View -> Details -> "Loaded from" shows which folder a PC uses.
+
+WHAT IS IN AN UPDATE ZIP
+- All code files (.js .css .html .png, manifest.json, these two guides).
+- NOT toters-links.json (your links: never overwrite it with an update)
+  and NOT the "sync" folder (the PCs' shared data). Both stay as they are.
+
+HOW TO UPDATE ALL PCs
+1. Copy every file from the zip INTO the BriefingView folder on the shared drive,
+   choosing "Replace the files in the destination".
+2. Within 1-2 minutes each PC with a briefing open updates itself. To do it now:
+   chrome://extensions -> Reload on "Briefing View", then F5 on the briefing pages.
+3. Open Toters / Weevi tabs need no F5: the extension reloads them by itself when needed.
+4. From 4.40.0 the old file toters-links.js is not used: you may delete it from the folder.
+5. Check: sync page -> Health panel -> every PC shows the new version (red = older).
+
+FIRST INSTALL ON A PC
+1. chrome://extensions -> turn ON "Developer mode" -> "Load unpacked" ->
+   choose the BriefingView folder on the shared drive.
+2. Pin it (puzzle icon -> pin "Briefing View") so the red 86 counter is visible.
+3. Open the briefing pages (RD :1112, DD :1113, BT :1114 items, BT :1115 bakery).
+4. ⚙ -> "This PC" shows the PC code (PC-XXXX). Responsible PCs: put the code in the
+   links editor -> PCs -> Save, then open the sync tab -> "Connect sync folder" ->
+   choose the "sync" folder inside BriefingView -> Allow. It turns "On".
+
+THE THREE AUTO PCs (one per brand, set in the editor: Control center -> "Automatic work")
+The auto PC of a brand does by itself, all day:
+- turns 86 items OFF and back-in-stock items ON in Toters and Weevi;
+- sets Weevi delivery times from the briefing ("Time Given"), Busy method:
+  Busy on + minutes added to the zones, the branch's normal span never changes;
+- linked times (e.g. BT MDC follows RD MDC; editor -> Linked times);
+- 00:10 night run: everything sold out / unavailable in Weevi back ON, then checked;
+- every 10 minutes: re-reads every branch's delivery time in Weevi and corrects drift;
+- every 10 minutes: reads Toters / Weevi items and fixes what is still wrong.
+Keep on each auto PC: its briefing page, a Toters Merchant tab, a Weevi tab (signed in
+to that brand), and the pinned sync tab ("Sync on" green). Chrome may be minimised.
+
+HEALTH PANEL (sync page; open it from the "Sync on" pill on any briefing)
+- One card per brand: auto PC alive + version, briefing read, last delivery-time check
+  (OK / fixed / failed), night run, problems of the last 24 h, branches returned to normal.
+- PCs line: every PC and its version; red = older version, grey = off for 24 h.
+- Buttons:
+    Run full check        every auto PC checks delivery times AND items now; after 1-2 min a
+                          numbered list of every problem with what to do.
+                          "Copy report" / "Download full details" (one .json file with the
+                          report, every PC's health and this PC's step logs: send it to support).
+    Weekly report         the operations report (items 86, hours off, time raises per branch).
+- The delivery-time buttons are in each briefing: gear -> "Delivery times (RD/DD/BT)":
+    Check timing now      the auto PC reads every branch in Weevi now and corrects any wrong one.
+    Return to normal      every branch of the brand back to its NORMAL delivery time; it stays
+                          normal until something new is posted for that branch (or 00:10).
+                          Linked branches follow it down.
+    Back to briefing times  cancels "Return to normal".
+- Buttons work from any PC in the sync list (they reach the auto PC through the sync folder).
+
+BRIEFING PICTURE (responsible PCs)
+⚙ -> "Download briefing picture": one PNG of all branches and their items as shown now
+(no top bar, no buttons; a small line with the brand, date and time on top).
+Filters on the page apply: show all branches first for the full picture.
+
+LINKS EDITOR (Toters_Links_Editor.html - manager tool, keep it out of the agents' folder)
+- Ingredients -> Toters items / modifiers / Weevi options.
+- Toters stores: each briefing branch -> its Toters store. "+ New Toters store..." for a
+  store not in the list: its exact name and ID (Toters' store list shows "· ID 255").
+- Weevi: each briefing branch -> its Weevi branch. "+ New Weevi branch..." asks the name and
+  ID (Weevi's Branches page shows "ID 1287" next to each branch).
+- Save: every PC uses the new links within a minute. A broken file is ignored.
+
+IF SOMETHING IS WRONG
+- Run full check -> follow the "->" advice of each line. Still wrong: Download full details
+  and send the file.
+- "Briefing NOT refreshing": F5 on that briefing page.
+- "Toters/Weevi not signed in": sign in on that tab of the auto PC.
+- "branch not found in Weevi": that branch is not in Weevi's sold-out list (inactive, or a
+  wrong Weevi ID in the editor).
+- A PC in red in the PCs line: update it (copy the files, Reload).
+
+4.48.1 (Dec 16 2026, from the 13:24 logs)
+- Weevi fast delivery time: the branch picture is now sent as text, like Weevi's own form (it was sent as a
+  list and Weevi stored a fake picture named "[]"). The map pin is compared by its place, not its id (Weevi gives
+  the pin a new id on every save). If anything else changes, it is still put back and switched off.
+- The delivery-time lock belongs to the Weevi tab, so a tab that reloads mid-change no longer waits 8 minutes.
+
+4.48.2 (Dec 17 2026)
+- Send_Briefing_Email.ps1 -LogsOnly writes why it did or did not send, every minute, in sync\mail\logs_status.json (state).
+
+4.49.0 (Dec 17 2026)
+- Step logs email: Times in the links editor (Email > Step logs email), like the briefing emails. Default 00:20.
+  Each responsible PC saves its log 5 min before each time; the manager PC sends at the time.
+
+4.49.1 (Dec 17 2026)
+- Weevi fast delivery time: a save Weevi refuses (400) now goes on with the normal form at once; that branch skips the fast way 6 h.
+- Logs email: the zip has every log, every summary and Summary.html; no footer.
+
+4.49.2 (Dec 19 2026)
+- Delivery time: no zone change is sent again for 30 min while Weevi still shows the old zone (was 6 min). Late Weevi saves
+  landed twice and zones ran away (Rd MDC / BT MDC between -55 and 125 on Dec 17). After 8 min the agents get a note.
+
+4.50.0 (Dec 19 2026) - EXACT ZONE TIMES (switch "Weevi exact zone times" in the editor, per brand, default OFF)
+- Each city zone is SET to its exact time (its normal time + Busy minutes) and Busy is SET (on/off + minutes).
+  Nothing is ever "added", so a slow Weevi can make a change late, never wrong. Sent again every 3 min until Weevi shows it.
+- Normal times are learned from Weevi when the branch is normal and settled. Until then the normal way is used.
+- Every zone is read again after its save: anything else changed = put back, switch stops on that PC, alert.
+  Weevi refusing a zone save = that branch uses the normal way for 6 h.
+
+4.50.1 (Dec 19 2026, from the BT log 15:44)
+- The 30-min wait after an add/remove-minutes save is never dropped (4.50.0 dropped it while exact was still learning:
+  BT Broumana got -20 six times, zones went to 15 then 115/130).
+- Exact zone save sends no picture (like the zone form); empty values (null/0/[]) count as the same; changed values logged.
+- "Switched off" flags are cleared only when the editor switch is really OFF.
+- Weevi refusals (400) now log Weevi's answer.

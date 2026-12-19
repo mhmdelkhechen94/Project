@@ -1,0 +1,151 @@
+{
+  "manifest_version": 3,
+  "name": "Briefing View (Call Center)",
+  "version": "4.50.1",
+  "minimum_chrome_version": "88",
+  "description": "Clear redesign of the CaterInsight briefing page with alerts, plus Toters and Weevi helpers that find the linked items and prepare the change, and a read-only check that Toters / Weevi match the briefing. Items: the agent presses Confirm / Apply. Toters modifiers: confirmed automatically after every check.",
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "permissions": [
+    "notifications",
+    "storage",
+    "unlimitedStorage"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Briefing View",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://apps-srv.caterinsight.com/*"
+      ],
+      "js": [
+        "log.js",
+        "briefing.js"
+      ],
+      "css": [
+        "briefing.css"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://merchant.totersapp.com/*"
+      ],
+      "js": [
+        "log.js",
+        "toters.js",
+        "checker.js"
+      ],
+      "css": [
+        "toters.css"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://dash.weevi.com/*"
+      ],
+      "js": [
+        "log.js",
+        "weevi.js",
+        "checker.js"
+      ],
+      "css": [
+        "toters.css",
+        "weevi.css"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://merchant.totersapp.com/*",
+        "https://dash.weevi.com/*"
+      ],
+      "js": [
+        "bg-start.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://merchant.totersapp.com/*",
+        "https://dash.weevi.com/*"
+      ],
+      "js": [
+        "bg-raf.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://merchant.totersapp.com/*"
+      ],
+      "js": [
+        "toters-page.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://dash.weevi.com/*"
+      ],
+      "js": [
+        "weevi-page.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false,
+      "world": "MAIN"
+    }
+  ],
+  "host_permissions": [
+    "https://merchant.totersapp.com/*",
+    "https://dash.weevi.com/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "toters-page.js"
+      ],
+      "matches": [
+        "https://merchant.totersapp.com/*"
+      ]
+    },
+    {
+      "resources": [
+        "weevi-page.js"
+      ],
+      "matches": [
+        "https://dash.weevi.com/*"
+      ]
+    },
+    {
+      "resources": [
+        "bg-raf.js"
+      ],
+      "matches": [
+        "https://merchant.totersapp.com/*",
+        "https://dash.weevi.com/*"
+      ]
+    }
+  ],
+  "options_page": "test.html"
+}

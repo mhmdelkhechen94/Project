@@ -1,0 +1,64 @@
+/* Briefing View — checklist panel on the Toters page (all classes start with bxt-) */
+.bxt-panel {
+  position: fixed; right: 16px; bottom: 16px; z-index: 2147483000;
+  width: 340px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto;
+  background: #fff; color: #1f2937; border: 1px solid #e2e6ec; border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, .25);
+  font: 14px/1.35 "Segoe UI", system-ui, Arial, sans-serif;
+}
+.bxt-panel * { box-sizing: border-box; }
+/* Toters' own button styles must not change the panel */
+.bxt-panel button { all: unset; box-sizing: border-box; cursor: pointer; font-family: inherit; line-height: 1.2; text-align: center; }
+.bxt-panel input[type=checkbox] { all: revert; }
+.bxt-head { display: flex; align-items: flex-start; gap: 8px; padding: 11px 12px; border-radius: 14px 14px 0 0; color: #fff; }
+.bxt-off { background: #b23b3b; }
+.bxt-on { background: #2c6f49; }
+.bxt-titles { flex: 1 1 auto; min-width: 0; }
+.bxt-eyebrow { font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; opacity: .85; }
+.bxt-title { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.bxt-x { display: inline-grid; place-items: center; flex: 0 0 28px; border: 0; background: rgba(255,255,255,.18); color: #fff; width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.bxt-x:hover { background: rgba(255,255,255,.3); }
+.bxt-store { margin: 10px 12px 0; padding: 7px 10px; border-radius: 8px; background: #f2f8f4; color: #1f5136; font-weight: 700; font-size: 13px; }
+.bxt-store.bxt-bad { background: #fcf4f4; color: #7f1f1f; }
+.bxt-how { margin: 8px 12px 0; font-size: 12px; color: #4b5563; }
+.bxt-list { list-style: none; margin: 10px 0 0; padding: 0 12px; display: grid; gap: 6px; }
+.bxt-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid #e2e6ec; border-radius: 9px; background: #f8f9fb; }
+.bxt-item input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: #2c6f49; cursor: pointer; }
+.bxt-name { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.bxt-cur { border-color: #3b62a8; box-shadow: inset 4px 0 0 #3b62a8; background: #f2f5fa; }
+.bxt-done .bxt-name { text-decoration: line-through; color: #6b7280; font-weight: 600; }
+.bxt-miss { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #7f1f1f; background: #fcf4f4; border: 1px solid #efdada; padding: 1px 6px; border-radius: 999px; }
+.bxt-go { display: inline-block; flex: 0 0 auto; border: 1px solid #c9d3e3; background: #fff; color: #23436f; font-weight: 700; font-size: 12px; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+.bxt-go:hover { background: #f2f5fa; }
+.bxt-go:focus-visible, .bxt-x:focus-visible, .bxt-item input:focus-visible { outline: 2px solid #5b8def; outline-offset: 2px; }
+.bxt-foot { margin: 10px 12px 12px; font-size: 12.5px; font-weight: 700; color: #374151; }
+/* the matching row in the Toters table */
+tr.bxt-hit > td { background: #fff7d6 !important; }
+tr.bxt-hit > td:first-child { box-shadow: inset 4px 0 0 #3b62a8; }
+/* Fast mode */
+.bxt-fast { display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; font-size: 12.5px; font-weight: 700; color: #23436f; cursor: pointer; }
+.bxt-fast input { all: revert; width: 16px; height: 16px; margin: 0; accent-color: #3b62a8; cursor: pointer; }
+.bxt-msg { margin: 8px 12px 0; padding: 7px 10px; border-radius: 8px; background: #f2f5fa; color: #23436f; font-weight: 700; font-size: 12.5px; }
+.bxt-msg.bxt-bad { background: #fcf4f4; color: #7f1f1f; }
+.bxt-note { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #4b5563; background: #eef0f3; border: 1px solid #dde1e6; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+/* Toters' own "Confirm changes" button, when Fast mode prepared it */
+button.bxt-confirm { outline: 3px solid #e0a100 !important; outline-offset: 2px; animation: bxt-pulse 1.1s ease-in-out infinite; }
+@keyframes bxt-pulse { 50% { outline-color: rgba(224, 161, 0, .25); } }
+@media (prefers-reduced-motion: reduce) { button.bxt-confirm { animation: none; } }
+
+/* Toters store ID next to each store in the store list (display only) */
+.bxv-store-ids md-option[value]::after { content: '· ID ' attr(value); margin-left: 8px; color: #8a8f98; font-size: 11px; font-weight: 600; }
+
+/* ===== 4.42.0: slim panel at the top in the middle (never over the Save / Confirm buttons on the right),
+   foldable into a small bar; a new task always opens it again ===== */
+.bxt-panel { top: 10px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); width: 380px; max-height: min(70vh, calc(100vh - 20px)); }
+.bxt-head { align-items: center; }
+.bxt-count { flex: 0 0 auto; font-size: 12px; font-weight: 800; background: rgba(255,255,255,.2); border-radius: 999px; padding: 3px 9px; }
+.bxt-count:empty { display: none; }
+.bxt-fold { font-size: 15px; font-weight: 800; }
+.bxt-panel.bxt-min { width: auto; min-width: 280px; max-width: 520px; border-radius: 999px; overflow: hidden; box-shadow: 0 8px 22px rgba(15,23,42,.22); }
+.bxt-panel.bxt-min > :not(.bxt-head) { display: none !important; }
+.bxt-panel.bxt-min .bxt-head { border-radius: 999px; padding: 6px 8px 6px 16px; }
+.bxt-panel.bxt-min .bxt-eyebrow { display: none; }
+.bxt-panel.bxt-min .bxt-title { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bxt-panel.bxt-min .bxt-x { flex-basis: 26px; width: 26px; height: 26px; border-radius: 999px; }

@@ -1,0 +1,32 @@
+/* Test page controls only. The briefing itself uses briefing.css. */
+#tp-toggle { position: fixed; right: 14px; bottom: 14px; z-index: 2147483600; background: #7c3aed; color: #fff;
+  border: 0; border-radius: 22px; padding: 10px 16px; font: 800 14px system-ui, sans-serif; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+#tp { position: fixed; right: 14px; bottom: 64px; z-index: 2147483600; width: 340px; max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 90px); overflow: auto; background: #fff; color: #0f172a; border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.3); padding: 12px; font: 13px/1.35 system-ui, sans-serif; }
+#tp[hidden] { display: none; }
+#tp .tp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+#tp .tp-head b { flex: 1; font-size: 15px; }
+#tp fieldset { border: 1px solid #e2e8f0; border-radius: 10px; margin: 8px 0; padding: 8px 10px; }
+#tp legend { font-weight: 800; color: #475569; padding: 0 4px; }
+#tp label { display: block; margin: 4px 0; }
+#tp select, #tp input:not([type]), #tp input[type="number"] { font: inherit; padding: 5px 7px; border: 1px solid #cbd5e1; border-radius: 7px; }
+#tp label > select, #tp label > input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; margin-top: 2px; }
+#tp .tp-row { display: flex; gap: 6px; margin: 6px 0; align-items: center; flex-wrap: wrap; }
+#tp .tp-row input { flex: 1; min-width: 0; }
+#tp .tp-row input[type="number"] { flex: 0 0 64px; }
+#tp button { font: 700 13px system-ui, sans-serif; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 8px;
+  padding: 6px 10px; cursor: pointer; }
+#tp button:hover { background: #eef2ff; }
+#tp button:focus-visible, #tp-toggle:focus-visible { outline: 3px solid #a78bfa; outline-offset: 2px; }
+#tp .tp-red { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+#tp .tp-green { background: #dcfce7; border-color: #86efac; color: #166534; }
+#tp .tp-safe { display: flex; gap: 8px; align-items: flex-start; background: #f5f3ff; border: 1px solid #c4b5fd;
+  border-radius: 10px; padding: 8px; }
+#tp .tp-chk { font-size: 12px; color: #475569; }
+#tp .tp-file { display: inline-block; border: 1px dashed #94a3b8; border-radius: 8px; padding: 5px 9px; cursor: pointer; font-weight: 700; margin: 0; }
+#tp .tp-file input { display: none; }
+#tp-nightly { width: 100%; }
+#tp-status { min-height: 18px; color: #334155; font-weight: 600; margin-top: 6px; white-space: pre-wrap; }
+#tp-status.bad { color: #b91c1c; }

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Briefing View · Sync</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #f3f4f6; --panel: #fff; --text: #111827; --muted: #6b7280; --line: #e5e7eb;
+          --green: #15803d; --green-bg: #dcfce7; --amber: #b45309; --amber-bg: #fef3c7; --red: #b91c1c; --red-bg: #fee2e2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 820px; margin: 32px auto; padding: 0 16px; }
+  .card + .card { margin-top: 18px; }
+  .hbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 4px; }
+  .hbar select { font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .hb { background: #1d4ed8; color: #fff; padding: 9px 14px; }
+  .hb.hbwarn { background: #b45309; color: #fff; }
+  .hb.ghost { background: transparent; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .hb:disabled { opacity: .5; cursor: default; }
+  .hb:focus-visible, .hbar select:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  #hreq { min-height: 22px; font-size: 13.5px; color: var(--muted); margin: 4px 0 2px; }
+  .bcard { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+  .zfix { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: #fef2f2; color: #991b1b; font-size: 13px; }
+  .zbtn { flex: none; min-height: 32px; padding: 4px 12px; border-radius: 8px; border: 1px solid #991b1b; background: #fff; color: #991b1b; font-weight: 600; cursor: pointer; }
+  .zbtn:disabled { opacity: .6; cursor: default; }
+  .bcard h3 { margin: 0 0 6px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .hl { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+  .hl > span:first-child { color: var(--muted); white-space: nowrap; }
+  .hl > span:last-child { text-align: right; }
+  .ok { color: var(--green); font-weight: 700; } .warn { color: var(--amber); font-weight: 700; } .err { color: var(--red); font-weight: 700; }
+  details.hx { font-size: 13px; margin-top: 4px; } details.hx summary { cursor: pointer; color: var(--muted); }
+  details.hx li { margin: 2px 0; }
+  #hissues li { margin: 6px 0; } #hissues .fix { display: block; color: var(--muted); font-size: 13px; }
+  .pcs { font-size: 13.5px; margin-top: 10px; } .pcs > span:not(.chip) { display: inline-block; margin: 3px 8px 3px 0; padding: 2px 8px; border-radius: 8px; background: var(--bg); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 18px; font-size: 13.5px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .row b { font-weight: 700; }
+  .code { font: 700 18px/1 Consolas, "Courier New", monospace; letter-spacing: 1px; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+  .on { background: var(--green-bg); color: var(--green); }
+  .off { background: var(--amber-bg); color: var(--amber); }
+  .bad { background: var(--red-bg); color: var(--red); }
+  .idle { background: var(--line); color: var(--muted); }
+  button { font: inherit; font-weight: 800; border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer; }
+  #connect { width: 100%; margin-top: 16px; background: var(--green); color: #fff; font-size: 16px; }
+  #connect:hover { filter: brightness(.93); }
+  #connect:focus-visible, #change:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  #change { background: transparent; color: var(--muted); padding: 6px 0; text-decoration: underline; font-weight: 600; font-size: 13px; }
+  .msg { margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+  .msg.bad { font-weight: 600; }
+  .help { margin-top: 18px; color: var(--muted); font-size: 13px; }
+  .help li { margin: 3px 0; }
+  .hubbtn { width: 100%; margin-top: 12px; background: #1d4ed8; color: #fff; font-size: 15px; }
+  .linkbtn { background: transparent; color: var(--muted); padding: 6px 0; text-decoration: underline; font-weight: 600; font-size: 13px; }
+  .hhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .hhead h1 { margin: 0; }
+  .hb.mini { padding: 5px 10px; font-size: 13px; }
+  #hissues { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
+  .brow { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 10px; }
+  .brow.bad { border-color: #fecaca; background: #fffafa; }
+  .brow .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .brow .name { font-weight: 800; font-size: 16px; }
+  .brow .who { color: var(--muted); font-size: 12.5px; margin-left: 6px; font-weight: 400; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--green-bg); color: var(--green); }
+  .chip.warn { background: var(--amber-bg); color: var(--amber); } .chip.err { background: var(--red-bg); color: var(--red); } .chip.mute { background: var(--bg); color: var(--muted); }
+  .probs { margin: 8px 0 0; padding: 0; list-style: none; }
+  .probs li { margin: 6px 0; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; background: var(--red-bg); color: #7f1d1d; }
+  .probs li.warn { background: var(--amber-bg); color: #78350f; }
+  .probs li .fix { display: block; font-size: 12.5px; opacity: .85; margin-top: 2px; }
+  .night { margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+  .night b { color: var(--text); }
+  details.more { margin-top: 6px; font-size: 13px; } details.more summary { cursor: pointer; color: #1d4ed8; font-weight: 600; }
+  table.nt { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12.5px; }
+  table.nt th, table.nt td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  table.nt th { color: var(--muted); font-weight: 600; } table.nt td.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ===== 4.42.0: the same look as the briefing page (colors, buttons, cards) ===== */
+  :root { --bg: #e2e5ea; --line: #e2e6ec; --text: #1f2937; --accent: #3b62a8;
+          --green: #3a8a5c; --green-bg: #f2f8f4; --green-text: #1f5136; --amber: #c98a2e; --amber-bg: #fcf6ea; --amber-text: #6b4a12;
+          --red: #c24848; --red-bg: #fcf4f4; --red-text: #7f1f1f; }
+  .eyebrow { max-width: 820px; margin: 26px auto -18px; padding: 0 20px; font: 800 11px/1 "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .card { border-radius: 14px; border-color: var(--line); box-shadow: 0 1px 2px rgba(17,24,39,.05), 0 4px 14px rgba(17,24,39,.04); }
+  .card h1 { font-size: 22px; letter-spacing: -.01em; }
+  .hb, .hb.ghost { background: #f8f9fb; color: var(--text); border: 1px solid var(--line); border-radius: 10px; font-weight: 600; }
+  .hb:hover { border-color: #c3c9d6; }
+  .hb:focus-visible { outline: 3px solid #5b8def; }
+  #hfull { background: var(--accent) !important; border-color: var(--accent); color: #fff; }
+  .brow { border-left: 4px solid var(--green); }
+  .brow.bad { border-left-color: var(--red); background: var(--red-bg); border-color: #efdada; }
+  .chip { background: var(--green-bg); color: var(--green-text); border: 1px solid #d6e9dd; }
+  .chip.warn { background: var(--amber-bg); color: var(--amber-text); border-color: #ead3a6; }
+  .chip.err { background: var(--red-bg); color: var(--red-text); border-color: #efdada; }
+  .chip.mute { border-color: var(--line); }
+  .probs li { background: #fff; border: 1px solid #efdada; border-left: 4px solid var(--red); color: var(--red-text); }
+  .probs li.warn { background: #fff; border-color: #ead3a6; border-left-color: var(--amber); color: var(--amber-text); }
+  .pill.on { background: var(--green-bg); color: var(--green-text); } .pill.bad { background: var(--red-bg); color: var(--red-text); }
+  #connect { background: var(--accent); }
+  #connect:focus-visible, #change:focus-visible { outline-color: #5b8def; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="eyebrow">CaterInsight · Operations · Briefing View</div>
+<main>
+  <div class="card">
+    <h1>Briefing sync</h1>
+    <p class="sub">Keep this tab open. It shares what this PC turns off and on with every PC.</p>
+    <div class="row"><span>This PC</span><span class="code" id="code">…</span></div>
+    <div class="row"><span>Role</span><b id="role">…</b></div>
+    <div class="row"><span>Sync</span><span class="pill idle" id="state" role="status" aria-live="polite">Checking…</span></div>
+    <div class="row"><span>Last saved</span><span id="last">–</span></div>
+    <button id="connect" hidden>Connect sync folder</button>
+    <div id="msg" class="msg" hidden></div>
+    <div><button id="change" hidden>Choose another folder</button></div>
+    <div id="hubrow" hidden>
+      <div class="row"><span>RD Operations delays</span><span class="pill idle" id="hubstate" role="status" aria-live="polite">Checking…</span></div>
+      <div class="row"><span>Last change</span><span id="hublast">–</span></div>
+      <button id="hubconnect" class="hubbtn" hidden>Connect Operations folder</button>
+      <div id="hubmsg" class="msg" hidden></div>
+      <div><button id="hubchange" class="linkbtn" hidden>Choose another folder</button></div>
+    </div>
+    <div id="mailrow" hidden>
+      <div class="row"><span>Briefing email (Outlook)</span><span class="pill idle" id="mailstate" role="status" aria-live="polite">Checking…</span></div>
+      <div class="row"><span>Last email sent</span><span id="maillast">–</span></div>
+    </div>
+    <div id="logrow" hidden>
+      <div class="row"><span>Nightly step log (00:15)</span><span id="logstate">–</span></div>
+      <div class="row"><span>Test</span><button type="button" id="lognow" class="ghost">Save the step log now</button></div>
+    </div>
+    <ul class="help" id="help">
+      <li>The first time: press <b>Connect sync folder</b> and choose the <b>sync</b> folder inside the Briefing View folder on the shared drive, then press <b>Allow</b> / <b>Edit files</b>.</li>
+      <li>After Chrome restarts, Chrome may ask again: press <b>Connect sync folder</b> once.</li>
+      <li>Closing this tab stops sharing from this PC (the briefing shows it in orange).</li>
+      <li>Email PC only: run <b>Setup_Briefing_Email.bat</b> (in the Briefing View folder) once on this PC and keep <b>Outlook</b> open. The briefing pictures are then emailed at the times set in the links editor (Email tab).</li>
+      <li>RD auto PC only: press <b>Connect Operations folder</b> once and choose the folder with <b>RD_Operations.html</b> and <b>delays.js</b> (Y:). RD delivery times from the briefing then show in the Operations hubs.</li>
+    </ul>
+  </div>
+  <div class="card" id="health">
+    <div class="hhead">
+      <h1>Health</h1>
+      <span class="pill idle" id="hsum" role="status" aria-live="polite">Checking…</span>
+    </div>
+    <p class="sub" id="hsub">What each brand's auto PC is doing · refreshes every 15 s</p>
+    <div class="hbar">
+      <button type="button" class="hb" id="hfull" style="background:#15803d">Run full check</button>
+      <button type="button" class="hb ghost" id="hweek">Weekly report</button>
+    </div>
+    <div id="hreq" role="status" aria-live="polite"></div>
+    <div id="hreport" class="bcard" hidden>
+      <h3><span>Full check report</span><span><button type="button" class="hb ghost mini" id="hcopy">Copy report</button> <button type="button" class="hb mini" id="hexport">Download full details</button></span></h3>
+      <ol id="hissues"></ol>
+    </div>
+    <div id="hbrands"></div>
+    <div class="pcs" id="hpcs"></div>
+  </div>
+</main>
+<script src="sync.js"></script>
+</body>
+</html>

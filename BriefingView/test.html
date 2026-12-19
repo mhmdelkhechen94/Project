@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Briefing View · TEST briefing</title>
+  <link rel="stylesheet" href="test.css">
+</head>
+<body>
+  <!-- Same ids as the CaterInsight page: briefing.js reads #lblTime inside #UpdatePanel1 -->
+  <div id="UpdatePanel1"><span id="lblTime"></span></div>
+
+  <button id="tp-toggle" type="button" title="Test controls">🧪 TEST</button>
+  <aside id="tp" hidden>
+    <div class="tp-head">
+      <b>Test briefing</b>
+      <select id="tp-brand" aria-label="Brand">
+        <option value="rd">RD · Roadster</option>
+        <option value="dd">DD · Deek Duke</option>
+        <option value="bt">BT · Bartartine</option>
+      </select>
+      <button id="tp-close" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <label class="tp-safe"><input type="checkbox" id="tp-dry"> <span><b>Safe test mode</b><br>Toters / Weevi do every step but never press Confirm / Apply</span></label>
+
+    <fieldset>
+      <legend>Simulate the branch</legend>
+      <label>Branch <select id="tp-branch"></select></label>
+      <label>Item(s) <input id="tp-item" list="tp-items" placeholder="e.g. Fries, Cheddar Slice"></label>
+      <datalist id="tp-items"></datalist>
+      <div class="tp-row">
+        <button id="tp-86" type="button" class="tp-red">86 it</button>
+        <button id="tp-68" type="button" class="tp-green">Back in stock (68)</button>
+      </div>
+      <div class="tp-row">
+        <input id="tp-min" type="number" min="5" max="180" value="45" aria-label="Minutes">
+        <button id="tp-time" type="button">Set delivery time</button>
+      </div>
+      <div class="tp-row">
+        <input id="tp-note" placeholder="Note text" aria-label="Note">
+        <button id="tp-addnote" type="button">Add note</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Load</legend>
+      <div class="tp-row">
+        <input id="tp-heavyn" type="number" min="1" max="40" value="8" aria-label="Items per branch">
+        <button id="tp-heavy" type="button">Heavy load (items per branch)</button>
+      </div>
+      <div class="tp-row">
+        <button id="tp-clean" type="button">Clean briefing</button>
+        <label class="tp-file">Load snapshot… <input id="tp-snapfile" type="file" accept=".json,application/json"></label>
+      </div>
+      <label class="tp-chk"><input type="checkbox" id="tp-freeze"> Stop the page refresh (tests the "not refreshing" warning)</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Run</legend>
+      <button id="tp-nightly" type="button">Run the 00:10 nightly Weevi job now (this brand)</button>
+      <button id="tp-span" type="button" style="width:100%;margin-top:6px">Sync delivery times to Weevi now (this brand)</button>
+      <div class="tp-row">
+        <button id="tp-cleardone" type="button">Clear done ticks</button>
+        <button id="tp-exportlog" type="button">Export step log</button>
+        <button id="tp-clearlog" type="button">Clear log</button>
+      </div>
+    </fieldset>
+    <div id="tp-status" role="status"></div>
+  </aside>
+  <script src="test.js"></script>
+</body>
+</html>

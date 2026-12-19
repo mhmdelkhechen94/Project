@@ -1,0 +1,39 @@
+BRIEFING VIEW 4.40.0 - HOW TO TEST (test page, safe mode, live tests)
+=====================================================================
+
+THE TEST PAGE
+chrome://extensions -> Briefing View -> Details -> "Extension options" (or open
+chrome-extension://<id>/test.html?brand=rd | dd | bt). It shows a briefing you type yourself
+(86 / 68 / Time Given lines per branch) with the real cards and buttons.
+
+SAFE TEST MODE (the yellow 🧪 bar)
+- ON: Toters and Weevi go through every step but never press Confirm / Apply / Save.
+  The first time the test page is opened, safe mode is switched ON.
+- OFF: real changes. Use it only on a branch you are allowed to change, and undo after.
+- Safe mode is a TEST feature: on the working PCs (no test page) the extension makes real
+  changes, which is its job. Do not test on a working auto PC: use another PC.
+
+WHAT YOU CAN TEST ON THE TEST PAGE
+- Turn off / Turn on buttons on each card (Toters + Weevi, or one of them via "⋯").
+- "Sync delivery times to Weevi now (this brand)": copies the test briefing's times to Weevi.
+- "Run the 00:10 nightly Weevi job now": all sold-out items / unavailable options back ON.
+- Snapshots: on a real briefing, ⚙ -> "Save test snapshot" saves it as a .json file;
+  on the test page, choose that file to load the same briefing again.
+- "Set delivery time", "Add note", "Heavy load", "Clean briefing": build a briefing by hand.
+- "Stop the page refresh": tests the "briefing not refreshing" warning.
+
+A SAFE LIVE TEST (what we did on 9 Dec 2026)
+1. Choose one branch you may change for a few minutes (e.g. BT Hazmieh) and write down its
+   current state (items sold out, delivery time, Busy).
+2. Safe mode ON first: press the buttons, watch every step in the Toters / Weevi tabs,
+   then "Export step log". Nothing changes.
+3. Safe mode OFF: turn one ingredient off, check both sites, then a 68 (back in stock)
+   line first in the snapshot -> Turn on, check both sites again.
+4. Delivery time: a "Time Given ... 'NNmin'" line -> Sync delivery times -> check Weevi
+   (Busy ticked, zones +N) -> a snapshot without the line -> Sync again -> back to normal.
+5. Export the log (test page -> Export step log) and keep it with your notes.
+
+AFTER A TEST
+- Restore the real toters-links.json if you used a test copy.
+- Remove a test copy of the extension from chrome://extensions on that PC.
+- Run full check on the Health panel: everything green again.
