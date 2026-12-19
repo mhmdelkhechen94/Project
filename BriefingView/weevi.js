@@ -399,7 +399,16 @@
      Weevi tab reload in the middle of a change (a zone save failed, or not proven yet) the next run "learned" the
      half-changed zones as the branch's normal times, and from then on those zones stayed wrong. Now normal times
      are only learned when the last exact save was PROVEN and is over 30 min old. */
-  var EXACT_LAST = 'bxv-exact-last';
+  var EXACT_LAST = 'bxv-exact-last', ZONE_BAD = 'bxv-exact-badzones', ZONE_BAD_MS = 6 * 3600000;
+  async function zoneBadList() {
+    var all = (await sget([ZONE_BAD]))[ZONE_BAD] || {}, now = Date.now(), out = {};
+    Object.keys(all).forEach(function (z) { if (now - (Number(all[z]) || 0) < ZONE_BAD_MS) out[z] = all[z]; });
+    return out;
+  }
+  async function zoneBadAdd(ids) {
+    var all = await zoneBadList(); ids.forEach(function (z) { all[String(z)] = Date.now(); });
+    var o = {}; o[ZONE_BAD] = all; await sset(o);
+  }
   async function exactLastSet(k, ok) {
     try { var all = (await sget([EXACT_LAST]))[EXACT_LAST] || {}, now = Date.now();
       all[k] = { at: now, ok: !!ok };
@@ -409,7 +418,8 @@
   // all zones of the branch, from the fresh server read; their normal times (learned, or worked out once)
   async function exactPlan(k, job, sv0, extra, quiet) {
     var id = Number(job.branchId);
-    var rows = (zoneCache && zoneCache.rows || []).filter(function (x) { return x.kind === 'zone' && Number(x.branchId) === id && isFinite(x.span) && x.span !== 0; });   // a broken -55 is kept (to be fixed); 0 = no time set
+    var badZ = await zoneBadList();
+    var rows = (zoneCache && zoneCache.rows || []).filter(function (x) { return x.kind === 'zone' && Number(x.branchId) === id && isFinite(x.span) && x.span !== 0 && !badZ[String(x.id)]; });   // a broken -55 is kept (to be fixed); 0 = no time set; a zone Weevi refused: left alone 6 h
     if (!rows.length) return { ok: false, why: 'no zones' };
     var st = await sget([ZONE_NORMALS, EXACT_LAST]), all = st[ZONE_NORMALS] || {}, nm = all[k], now = Date.now();
     var last = (st[EXACT_LAST] || {})[k];
@@ -1148,9 +1158,10 @@
       var tx = Date.now(), errX = '', restored = false, refused = false, sent = 0, busyHow = '';
       await exactLastSet(k, false);                                    // written BEFORE saving: a reload never learns a half-done state
       if (!busyOk || needSpan) {
-        // Busy is SET (on / off + minutes), never added: safe to send again. Weevi's own request first, the
-        // Location Settings form (zones field EMPTY) when that way is stopped for this brand or fails.
-        var fb = null, apiOk = !(fastBad[k] && Date.now() - fastBad[k] < 6 * 3600000) && !(await flagOn(FAST_SPAN_OFF, job));
+        // Busy is SET (on / off + minutes), never added: safe to send again. 4.51.1: through Weevi's own Location
+        // Settings form (zones field EMPTY). The direct request only when "Weevi fast delivery time" is ON: on live
+        // Weevi (Dec 19 18:44, RD BDC2) the direct save changed the branch picture (put back by the safety check).
+        var fb = null, apiOk = job.fast === true && !(fastBad[k] && Date.now() - fastBad[k] < 6 * 3600000) && !(await flagOn(FAST_SPAN_OFF, job));
         if (apiOk) {
           try { fb = await fastSpanSave(job, { busy: extra > 0, rush: extra, span: needSpan ? normal : null, changes: '' }); } catch (e) { fb = { ok: false, why: String(e && e.message || e) }; }
           if (fb && !fb.ok && !fb.restored) fastBad[k] = Date.now();
@@ -1165,16 +1176,37 @@
       }
       // 4 cities at a time (each one still read back and checked); the first city alone, as a check of the way
       var EXACT_PAR = 4;
-      for (var zi = 0; zi < xp.todo.length && !restored && !refused;) {
+      var refusedZ = [];
+      for (var zi = 0; zi < xp.todo.length && !restored;) {
         spanSince = Date.now();                                        // heartbeat: a branch with many zones is still alive (spanKick)
         var group = xp.todo.slice(zi, zi + (zi === 0 ? 1 : EXACT_PAR)); zi += group.length;
         var res = await Promise.all(group.map(function (t) {
           return zoneSaveExact(job, t.id, t.want).catch(function (e) { return { ok: false, why: String(e && e.message || e) }; });
         }));
-        res.forEach(function (zr2) {
-          if (zr2 && zr2.ok) { if (!zr2.same) sent++; } else { errX = errX || (zr2 && zr2.why) || 'no answer'; if (zr2 && zr2.restored) restored = true; if (zr2 && zr2.refused) refused = true; }
+        res.forEach(function (zr2, gi) {
+          if (zr2 && zr2.ok) { if (!zr2.same) sent++; }
+          else if (zr2 && zr2.refused) refusedZ.push({ t: group[gi], why: zr2.why });
+          else { errX = errX || (zr2 && zr2.why) || 'no answer'; if (zr2 && zr2.restored) restored = true; }
         });
         await sleep(150);
+      }
+      /* 4.51.1 (live Weevi Dec 19 18:45, RD BDC2): Weevi refused ONE zone (Salim El Hos, 400, no reason) and the whole
+         branch stopped there, half changed (20 of 77 zones). Now a refused zone is tried once more ALONE; if Weevi still
+         refuses it, only that zone is left as it is for 6 h (alert with the time to type by hand), the others go on. */
+      var stillRefused = [];
+      for (var ri = 0; ri < refusedZ.length && !restored; ri++) {
+        await sleep(1500);
+        var again = null; try { again = await zoneSaveExact(job, refusedZ[ri].t.id, refusedZ[ri].t.want); } catch (e) { again = { ok: false, why: String(e && e.message || e) }; }
+        if (again && again.ok) { if (!again.same) sent++; continue; }
+        if (again && again.restored) { restored = true; errX = errX || again.why; break; }
+        stillRefused.push(refusedZ[ri]);
+      }
+      if (stillRefused.length) {
+        await zoneBadAdd(stillRefused.map(function (r) { return r.t.id; }));
+        LOG('exact-zone-refused', { branch: job.branchName, zones: stillRefused.map(function (r) { return r.t.title + ' ' + r.t.now + '→' + r.t.want; }), why: stillRefused[0].why });
+        tellOnce('Weevi refused ' + stillRefused.length + ' zone' + (stillRefused.length > 1 ? 's' : ''), 'Weevi refused to save: ' + stillRefused.slice(0, 5).map(function (r) { return r.t.title + ' (should be ' + r.t.want + ' min)'; }).join(', ') + (stillRefused.length > 5 ? ' …' : '') + '. Every other zone was set. Please type ' + (stillRefused.length > 1 ? 'these' : 'this one') + ' by hand in Weevi; the extension leaves ' + (stillRefused.length > 1 ? 'them' : 'it') + ' alone for 6 h.');
+        refused = stillRefused.length === xp.todo.length && !sent;          // Weevi refused EVERY zone: the branch waits 30 min
+        if (refused) errX = errX || stillRefused[0].why;
       }
       var prevX = exactAt[k];
       exactAt[k] = { at: Date.now(), sig: sigX, first: prevX && prevX.sig === sigX ? prevX.first : Date.now(), told: !!(prevX && prevX.sig === sigX && prevX.told) };

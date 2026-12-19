@@ -44,7 +44,7 @@ function runScenario(sc, verbose) {
     function saveRecord(body) {
       land();
       const id = Number(body.id);
-      if (sc.refuseZones && zones[id]) return { status: 400, body: '{"message":"refused (simulated)"}' };
+      if (zones[id] && (sc.refuseZones || (sc.refuseZoneIds || []).indexOf(id) >= 0)) return { status: 400, body: '{"message":"refused (simulated)"}' };
       if (id === B.id) {
         const snap = { isRush: !!body.isRush, rush: Number(body.rushDeliverySpan) || 0, span: Number(body.deliverySpan), ch: Number(body.deliverySpanChanges) || 0 };
         accept(function () {
@@ -171,6 +171,8 @@ const SCEN = [
     timeline: [{ at: 0, want: 'normal' }], minutes: 80, allowExtra: 15, maxBadMin: 5 },
   { name: 'Exact ON, a zone save changes another setting (put back, exact stops for this brand, old way takes over)', exact: true, branch: DD, start: {}, lag: 0.5, zoneSideEffect: true,
     timeline: [{ at: 5, want: 55 }, { at: 60, want: 'normal' }], minutes: 120 },
+  { name: 'Exact ON, Weevi always refuses ONE zone (Gemmayze): the other zones still change, that one is left alone + alert', exact: true, branch: DD, start: {}, lag: 1, refuseZoneIds: [5002],
+    timeline: [{ at: 5, want: 55 }, { at: 60, want: 'normal' }, { at: 90, want: 70 }], minutes: 130, frozen: [5002] },
   { name: 'OLD WAY (exact OFF), Weevi very slow (35 min late) - for comparison', exact: false, branch: DD, start: {}, lag: 35, timeline: UPDOWN, minutes: 320, informative: true }
 ];
 
@@ -186,9 +188,10 @@ const SCEN = [
     const bad = [];
     r.seen.forEach((s) => s.z.forEach((z) => {
       const n = B.zones.filter((x) => String(x.id) === z.id)[0].normal;
+      if ((sc.frozen || []).indexOf(Number(z.id)) >= 0) { if (z.s !== n) bad.push('min ' + s.t.toFixed(1) + ': refused zone ' + z.id + ' changed to ' + z.s); return; }
       if (z.s < n || z.s > n + maxRaise + (sc.allowExtra || 0)) bad.push('min ' + s.t.toFixed(1) + ': zone ' + z.id + ' = ' + z.s + ' (allowed ' + n + '..' + (n + maxRaise) + ')');
     }));
-    const endOk = B.zones.every((z) => r.zones[z.id].deliverySpan === z.normal + (sc.expectNoZoneChange ? 0 : finalWant)) && (sc.expectNoZoneChange || (finalWant ? r.branch.isRush && r.branch.rushDeliverySpan === finalWant : !r.branch.isRush));
+    const endOk = B.zones.every((z) => r.zones[z.id].deliverySpan === z.normal + (sc.expectNoZoneChange || (sc.frozen || []).indexOf(z.id) >= 0 ? 0 : finalWant)) && (sc.expectNoZoneChange || (finalWant ? r.branch.isRush && r.branch.rushDeliverySpan === finalWant : !r.branch.isRush));
     // an excursion caused by an old save landing late must be corrected within maxBadMin minutes
     let longest = 0;
     if (sc.maxBadMin) { let from = null; r.seen.forEach((s) => { const off = s.z.some((z) => z.s !== B.zones.filter((x) => String(x.id) === z.id)[0].normal); if (off && from == null) from = s.t; if (!off && from != null) { longest = Math.max(longest, s.t - from); from = null; } }); if (from != null) longest = Infinity; if (longest > sc.maxBadMin) bad.push('wrong for ' + longest.toFixed(1) + ' min (max ' + sc.maxBadMin + ')'); }

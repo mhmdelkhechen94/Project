@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.51.0 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.51.1 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
 THIS ZIP (4.48.0, Dec 16 2026)
@@ -291,3 +291,10 @@ IF SOMETHING IS WRONG
   posted time in Weevi (before it stayed at normal when the editor used the other name).
 - Links editor: "Weevi exact zone times" shows ON by default. Put the new Toters_Links_Editor.html in place too.
 
+
+4.51.1 (Dec 19 2026) - FIXES FROM THE FIRST LIVE TEST ON WEEVI
+- Busy (on / off + minutes) now always goes through Weevi's own Location form, unless the brand's
+  "fast delivery time" switch is ON. On live Weevi the direct save changed the branch picture.
+- If Weevi refuses one zone, the extension tries it once more, then leaves only that zone alone for 6 hours
+  and shows an alert with the zone name and the value to type by hand. Every other zone is still set
+  (before, one refused zone stopped the whole branch half-way).

@@ -20,7 +20,7 @@ fs.writeFileSync(path.join(EXT, 'toters-links.json'), JSON.stringify({
 
 /* ---------- fake Weevi server ---------- */
 const T0 = Date.now(), mins = () => ((Date.now() - T0) / 60000).toFixed(1);
-const S = { lag: 2000, refuseApiBranchSave: false, saves: [], refused: 0 };
+const S = { lag: 2000, refuseApiBranchSave: false, refuseZoneIds: [], saves: [], refused: 0 };
 const branches = { 591: { id: 591, title: 'DD Achrafieh', deliverySpan: 40, isRush: false, rushDeliverySpan: 0, isBusy: false, deliveryBranch: true, imgSrc: '[]', phone: '01 111', BranchPositions: [{ id: 1, lat: 33.88, lng: 35.52 }] },
                    669: { id: 669, title: 'DD Hamra', deliverySpan: 40, isRush: false, rushDeliverySpan: 0, isBusy: false, deliveryBranch: true, imgSrc: '[]', phone: '01 222', BranchPositions: [{ id: 2, lat: 33.89, lng: 35.48 }] } };
 const ZN = { 7001: [591, 'Achrafieh', 40], 7002: [591, 'Gemmayze', 45], 7003: [591, 'Sassine', 40], 7004: [591, 'Mar Mikhael', 50],
@@ -55,6 +55,8 @@ async function api(route) {
   if (/UpdateBranch/i.test(u.pathname)) {
     const body = JSON.parse(req.postData() || '{}'), id = Number(body.id), fromForm = !!req.headers()['x-form'];
     if (branches[id] && !fromForm && S.refuseApiBranchSave) { S.refused++; return json(400, { message: 'refused (test)' }); }
+    if (zones[id] && S.refuseZoneIds.indexOf(id) >= 0) { S.refused++; return route.fulfill({ status: 400, headers: CORS, body: '""' }); }   // like live Weevi Dec 19 (Salim El Hos)
+    if (branches[id] && !fromForm) branches[id].imgSrc = '[{"name":"changed.png"}]';   // like live Weevi Dec 19: the direct save changed the picture
     S.saves.push({ t: mins(), id, kind: branches[id] ? (fromForm ? 'form' : 'api-branch') : 'zone', changes: body.deliverySpanChanges || '' });
     apply(body, fromForm ? 'Location Settings form' : 'direct');
     return json(200, {});
@@ -85,17 +87,17 @@ async function api(route) {
   }
   async function clean() { await bp.evaluate(() => document.getElementById('tp-clean').click()); console.log('\n[briefing ' + mins() + 'm] Clean briefing (every branch 30 min = normal)'); }
   function state() { const o = {}; Object.keys(zones).forEach((z) => { o[z] = zones[z].deliverySpan; }); return o; }
-  function expectOk(want) {   // want: { 591: extra, 669: extra }
-    return Object.keys(zones).every((z) => zones[z].deliverySpan === normalOf(z) + want[zones[z].branchId]) &&
+  function expectOk(want, fixed) {   // want: { 591: extra, 669: extra }; fixed: { zoneId: value } for a zone Weevi refuses
+    return Object.keys(zones).every((z) => zones[z].deliverySpan === (fixed && fixed[z] != null ? fixed[z] : normalOf(z) + want[zones[z].branchId])) &&
       Object.keys(branches).every((b) => want[b] ? branches[b].isRush && branches[b].rushDeliverySpan === want[b] : !branches[b].isRush);
   }
   const results = [];
-  async function phase(name, want, maxMs, maxRaise) {
+  async function phase(name, want, maxMs, maxRaise, fixed) {
     const t = Date.now(); let ok = false, bad = '';
     while (Date.now() - t < maxMs) {
       await new Promise((r) => setTimeout(r, 2000)); snap();
       Object.keys(zones).forEach((z) => { const v = zones[z].deliverySpan, n = normalOf(z), mx = maxRaise[zones[z].branchId]; if ((v < n || v > n + mx) && !bad) bad = zones[z].title + ' = ' + v + ' (allowed ' + n + '..' + (n + mx) + ')'; });
-      if (expectOk(want)) { ok = true; break; }
+      if (expectOk(want, fixed || S.fixed)) { ok = true; break; }
     }
     const secs = Math.round((Date.now() - t) / 1000);
     results.push({ name, ok: ok && !bad, secs, bad });
@@ -120,9 +122,16 @@ async function api(route) {
   setTimeout(() => { weevi.reload().then(() => console.log('  [test ' + mins() + 'm] Weevi tab reloaded')).catch(() => {}); }, 45000);
   await phase('Achrafieh 50 after a tab reload mid-change', { 591: 10, 669: 20 }, 8 * 60000, { 591: 30, 669: 20 });
 
+  console.log('\n=== 4b. Weevi always refuses ONE zone (Ras Beirut): DD Hamra 45 min (Busy 5), the other zones must still change');
+  S.lag = 2000; S.refuseZoneIds = [7102]; await post('DD Hamra', 45);
+  await phase('Hamra 45 with Ras Beirut refused: Hamra + Verdun set, Ras Beirut left at 65', { 591: 10, 669: 5 }, 4 * 60000, { 591: 30, 669: 20 }, { 7102: 65 });
+
   console.log('\n=== 5. Everything back to normal (clean briefing), Weevi slow 30 s');
   S.lag = 30000; await clean();
-  await phase('all branches back to normal', { 591: 0, 669: 0 }, 8 * 60000, { 591: 10, 669: 20 });
+  S.fixed = { 7102: 65 };   // Ras Beirut is still refused: left alone (6 h), everything else back to normal
+  await phase('all branches back to normal (refused zone left alone)', { 591: 0, 669: 0 }, 8 * 60000, { 591: 10, 669: 20 });
+  const direct = S.saves.filter((x) => x.kind === 'api-branch').length;
+  results.push({ name: 'Busy never sent with the direct save while "fast delivery time" is OFF (' + direct + ' direct saves)', ok: direct === 0 });
 
   const log = await sw.evaluate(() => new Promise((r) => chrome.storage.local.get(null, (a) => { let L = []; Object.keys(a).forEach((k) => { if (/^bxv-log-/.test(k) && Array.isArray(a[k])) L = L.concat(a[k]); }); r(L.sort((x, y) => x.t - y.t)); })));
   const keep = log.filter((l) => /^(exact|span-job|span-done|span-fail|fast-span|span-target|error|span-form|span-saved|span-unsure)/.test(l.e));
