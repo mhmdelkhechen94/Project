@@ -3256,7 +3256,6 @@
   function linkedBadge(b, lk) {
     var x = el('span', 'bxv-head-time bxv-head-linked');
     x.appendChild(el('span', 'bxv-head-m', lk.mins + ' MIN'));
-    x.appendChild(el('span', 'bxv-head-was', 'via ' + displayName(lk.why)));
     x.title = 'Linked time: ' + displayName(lk.why) + ' is +' + lk.plus + ' min, so this branch is ' + lk.normal + ' + ' + lk.plus + ' = ' + lk.mins + ' min. ' +
       'It stays until ' + displayName(lk.why) + ' goes back to normal, or until this branch posts its own time.';
     return x;
@@ -3333,7 +3332,7 @@
     if (has86) pills.appendChild(el('span', 'bxv-pill bxv-pill-out', b.out.length + ' OUT OF STOCK'));
     if (pend.length) pills.appendChild(el('span', 'bxv-pill bxv-pill-back', pend.length + ' TO TURN ON'));
     if (tChg) pills.appendChild(el('span', 'bxv-pill bxv-pill-time', 'TIME CHANGED'));
-    if (lkNow) pills.appendChild(el('span', 'bxv-pill bxv-pill-time', 'LINKED +' + lkNow.plus + ' · ' + displayName(lkNow.why)));
+    if (lkNow && !tChg) pills.appendChild(el('span', 'bxv-pill bxv-pill-time', 'TIME CHANGED'));
     if (!has86 && !pend.length && !tChg) pills.appendChild(el('span', 'bxv-pill bxv-pill-ok', 'ALL AVAILABLE'));
     if (b.latest) pills.appendChild(el('span', 'bxv-upd', ago(b.latest)));
     who.appendChild(pills);
