@@ -1196,7 +1196,7 @@ input[type=search]:hover, input[type=text]:hover, select:hover { border-color: #
     root.brands.dd = JSON.parse(JSON.stringify(DD_DEFAULT)); return true;
   }
   /* ---------- Control center: every switch, 3 brands side by side ---------- */
-  var AUTO_DEF = { totersItems: false, totersMods: true, weeviItems: false, weeviOpts: true, totersDirect: false, weeviDirect: false, weeviSpanDirect: false, weeviZonesExact: false };
+  var AUTO_DEF = { totersItems: false, totersMods: true, weeviItems: false, weeviOpts: true, totersDirect: false, weeviDirect: false, weeviSpanDirect: false, weeviZonesExact: true };   // 4.51.0: exact zone times ON unless switched OFF
   function brandObj(k) { return k === 'rd' ? root : root && root.brands ? root.brands[k] || null : null; }
   function brandWeevi(k) { var o = brandObj(k); return !o ? null : k === 'rd' ? root.weevi || null : o.weevi || null; }
   function autoOf(o, k) { var a = (o && o.auto) || {}; return typeof a[k] === 'boolean' ? a[k] : AUTO_DEF[k]; }

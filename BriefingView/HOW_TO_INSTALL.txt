@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.48.0 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.51.0 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
 THIS ZIP (4.48.0, Dec 16 2026)
@@ -262,3 +262,32 @@ IF SOMETHING IS WRONG
 - Exact zone save sends no picture (like the zone form); empty values (null/0/[]) count as the same; changed values logged.
 - "Switched off" flags are cleared only when the editor switch is really OFF.
 - Weevi refusals (400) now log Weevi's answer.
+
+4.51.0 (Dec 19 2026) - DELIVERY TIMES: ONE SAFE WAY (the end of zones running away)
+- Why it kept breaking: Weevi's "Add/Remove time for all related zones" ADDS minutes. When Weevi is slow or loses a
+  save, any second send (a retry, the 10-min check, a second PC, a reloaded tab) adds the minutes again, and every
+  earlier fix (6 / 25 / 30 min waits, ledgers, "list late" notes) only made that window smaller, never closed it.
+  A test with a fake Weevi that saves 35 min late gives exactly the Dec 17 picture with the old way (zones 10 -> 85 -> 5).
+- Now "Weevi exact zone times" is ON for every brand (unless you switched it OFF in the editor): every zone is SET to
+  its exact time (normal + Busy) and Busy is SET. Sending twice gives the same result, so a slow Weevi can only make a
+  change late, never wrong. The same test (12 / 35 min late, half the saves lost) stays exact every time.
+- Exact no longer waits to "learn" the zone times: the first time, each zone's normal is worked out from Weevi
+  (zone now - (main zone now - main zone normal)). It is replaced by what Weevi really shows the first time the branch
+  is normal and settled.
+- With exact ON the old "add / remove" way is never used as a backup. If exact cannot run (main zones differ and
+  nothing learned, Weevi refuses a zone save) nothing is changed, the agents get an alert, and it is tried again
+  (a refused zone: after 30 min). Only the safety stop (a zone save changed another setting: put back) goes back to
+  the old way, for that brand on that PC, with an alert, until the switch is turned OFF and ON.
+- Busy: when Weevi's direct request is stopped or refused, Busy is set with the Location Settings form, zones field
+  EMPTY (before, Busy never changed in that case).
+- An old add/remove save that lands late after the update no longer blocks a change for 30 min: the exact times are
+  set at once and Weevi is read again every 3 min for 30 min; if the old save moves the zones, they are set back.
+- Normal times are only learned when the last exact save was proven and is 30 min old (kept on the PC: a reloaded
+  Weevi tab no longer learns a half-done change as "normal").
+- The safety switches ("Fast delivery time switched off", "Exact zone times switched off") are per brand. Before,
+  one brand's stop stopped every brand on the PC, and any job of a brand with the switch OFF turned the stop off
+  again for every brand.
+- A branch written under its other name on the briefing (BT "BDC" = Badaro, RD "KDC" = Jounieh, ...) now gets its
+  posted time in Weevi (before it stayed at normal when the editor used the other name).
+- Links editor: "Weevi exact zone times" shows ON by default. Put the new Toters_Links_Editor.html in place too.
+

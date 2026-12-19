@@ -268,6 +268,30 @@
      this PC (back to the normal way) and the manager gets an alert. Only when "Weevi fast delivery time" is ON
      for the brand. The zones proof (Weevi's server must show the new zone time) runs after, as always. */
   var FAST_SPAN_OFF = 'bxv-fast-span-off', fastBad = {};
+  /* 4.51.0: the "switched off after a bad save" flags (fast delivery time, exact zone times) are kept PER BRAND
+     (per Weevi account). Before, one flag served every brand on the PC: a bad save on RD stopped DD too, and any
+     job of a brand whose switch was OFF cleared the flag for every brand, so a brand that had just been stopped for
+     safety was switched straight back on. A flag in the old single format ({ at, branch, ... }) is still honoured
+     for every brand, and cleared like before. */
+  function flagBrand(job) { return String(job && job.api || '').replace(/\/+$/, '') || String(job && job.brand || ''); }
+  async function flagOn(name, job) {
+    var v = (await sget([name]))[name];
+    if (!v || typeof v !== 'object') return false;
+    if (typeof v.at === 'number') return true;                       // old single flag: every brand
+    return !!v[flagBrand(job)];
+  }
+  async function flagSet(name, job, info) {
+    var v = (await sget([name]))[name];
+    if (!v || typeof v !== 'object' || typeof v.at === 'number') v = {};
+    v[flagBrand(job)] = info; var o = {}; o[name] = v; await sset(o);
+  }
+  async function flagClear(name, job) {
+    var v = (await sget([name]))[name];
+    if (!v || typeof v !== 'object') return;
+    if (typeof v.at === 'number') { try { chrome.storage.local.remove(name); } catch (e) {} return; }
+    var b = flagBrand(job); if (!v[b]) return;
+    delete v[b]; var o = {}; o[name] = v; await sset(o);
+  }
   var SPAN_FIELDS = ['isRush', 'rushDeliverySpan', 'deliverySpan', 'deliverySpanChanges'];
   /* 4.48.1 (logs Dec 16 13:09 / 13:11): Weevi's form sends the branch picture as TEXT (the uploader's value,
      e.g. "[]"), not as a list. Sent as a list, Weevi stored a fake picture named "[]" (Badaro, Level Two) and the
@@ -315,7 +339,7 @@
     if (bad.length) {
       var back = JSON.parse(JSON.stringify(B0)); formBody(back); back.deliverySpanChanges = '';
       var rb = await weeviApi('/api/branches/UpdateBranch?submissionType=saveAndGoBack', { method: 'POST', body: JSON.stringify(back) });
-      var off = {}; off[FAST_SPAN_OFF] = { at: Date.now(), branch: job.branchName, fields: bad.slice(0, 12) }; await sset(off);
+      await flagSet(FAST_SPAN_OFF, job, { at: Date.now(), branch: job.branchName, fields: bad.slice(0, 12) });
       LOG('fast-span-restore', { branch: job.branchName, changed: bad.slice(0, 12), restored: rb.status });
       try { chrome.runtime.sendMessage({ type: 'notify', kind: 'time', sticky: true, title: wTitle(job, 'Fast delivery time switched off', job.branchName),
         message: 'Weevi changed other settings too (' + bad.slice(0, 4).join(', ') + '). They were put back and this PC uses the normal way again. Please check the branch in Weevi.' }, function () { void chrome.runtime.lastError; }); } catch (x) {}
@@ -335,7 +359,8 @@
      Safety, like fast mode: every zone record is read again after its save and EVERY field compared; anything
      else changed = the zone is put back, exact zone times stop on this PC, the normal way takes over, and an alert
      is shown. Only when "Weevi exact zone times" is ON for the brand in the links editor. */
-  var EXACT_OFF = 'bxv-exact-off', ZONE_NORMALS = 'bxv-zone-normals', exactAt = {}, exactBad = {};
+  var EXACT_OFF = 'bxv-exact-off', ZONE_NORMALS = 'bxv-zone-normals', exactAt = {}, exactBad = {}, exactTold = {};
+  var EXACT_BAD_MS = 30 * 60000;                            // 4.51.0: after Weevi refuses a zone save, exact is tried again after 30 min (never the old way)
   var EXACT_RESEND_MS = 3 * 60000, EXACT_TELL_MS = 8 * 60000;
   function empty(v) { return v == null || v === '' || v === 0 || v === '[]' || (Array.isArray(v) && !v.length); }
   function short(v) { var t = typeof v === 'string' ? v : JSON.stringify(v); return String(t).slice(0, 40); }
@@ -362,7 +387,7 @@
     if (bad.length) {
       var back = JSON.parse(JSON.stringify(Z0)); formBody(back); back.deliverySpanChanges = '';
       var rb = await weeviApi('/api/branches/UpdateBranch?submissionType=saveAndGoBack', { method: 'POST', body: JSON.stringify(back) });
-      var off = {}; off[EXACT_OFF] = { at: Date.now(), branch: job.branchName, zone: Z0.title || zid, fields: bad.slice(0, 12) }; await sset(off);
+      await flagSet(EXACT_OFF, job, { at: Date.now(), branch: job.branchName, zone: Z0.title || zid, fields: bad.slice(0, 12) });
       LOG('exact-zone-restore', { branch: job.branchName, zone: Z0.title || zid, changed: seenX, restored: rb.status });
       try { chrome.runtime.sendMessage({ type: 'notify', kind: 'time', sticky: true, title: wTitle(job, 'Exact zone times switched off', job.branchName),
         message: 'Saving zone ' + (Z0.title || zid) + ' changed other settings too (' + bad.slice(0, 4).join(', ') + '). They were put back and this PC uses the normal way again. Please check that zone in Weevi.' }, function () { void chrome.runtime.lastError; }); } catch (x) {}
@@ -370,20 +395,51 @@
     }
     return { ok: true, span: Number(Z1.deliverySpan) };
   }
+  /* 4.51.0: the last exact save per branch is kept in chrome.storage (it was only in the tab's memory). After a
+     Weevi tab reload in the middle of a change (a zone save failed, or not proven yet) the next run "learned" the
+     half-changed zones as the branch's normal times, and from then on those zones stayed wrong. Now normal times
+     are only learned when the last exact save was PROVEN and is over 30 min old. */
+  var EXACT_LAST = 'bxv-exact-last';
+  async function exactLastSet(k, ok) {
+    try { var all = (await sget([EXACT_LAST]))[EXACT_LAST] || {}, now = Date.now();
+      all[k] = { at: now, ok: !!ok };
+      Object.keys(all).forEach(function (x) { if (now - (Number(all[x].at) || 0) > 7 * 86400000) delete all[x]; });
+      var o = {}; o[EXACT_LAST] = all; await sset(o); } catch (e) {}
+  }
   // all zones of the branch, from the fresh server read; their normal times (learned, or worked out once)
   async function exactPlan(k, job, sv0, extra, quiet) {
     var id = Number(job.branchId);
     var rows = (zoneCache && zoneCache.rows || []).filter(function (x) { return x.kind === 'zone' && Number(x.branchId) === id && isFinite(x.span) && x.span !== 0; });   // a broken -55 is kept (to be fixed); 0 = no time set
     if (!rows.length) return { ok: false, why: 'no zones' };
-    var st = await sget([ZONE_NORMALS]), all = st[ZONE_NORMALS] || {}, nm = all[k], now = Date.now();
-    // learn only when it is surely settled: Busy off, main zone normal, briefing normal, nothing sent for 30 min
-    var atNormal = !!quiet && !sv0.busy && sv0.zone === sv0.base && !(sv0.zones && sv0.zones.length > 1) && !(exactAt[k] && now - exactAt[k].at < 30 * 60000);
+    var st = await sget([ZONE_NORMALS, EXACT_LAST]), all = st[ZONE_NORMALS] || {}, nm = all[k], now = Date.now();
+    var last = (st[EXACT_LAST] || {})[k];
+    var oneMain = !(sv0.zones && sv0.zones.length > 1);
+    // learn only when it is surely settled: Busy off, main zone normal, briefing normal, the last exact save proven
+    // and over 30 min old (kept in storage, so a reloaded tab knows it too)
+    var settled = !(exactAt[k] && now - exactAt[k].at < 30 * 60000) && !(last && (!last.ok || now - (Number(last.at) || 0) < 30 * 60000));
+    var atNormal = !!quiet && !sv0.busy && sv0.zone === sv0.base && oneMain && settled;
     if (atNormal) {                                         // learn: this is what Weevi has when the branch is normal
       var spans = {}; rows.forEach(function (z) { spans[z.id] = z.span; });
-      if (!nm || JSON.stringify(nm.spans) !== JSON.stringify(spans)) { all[k] = nm = { at: now, spans: spans }; var o = {}; o[ZONE_NORMALS] = all; await sset(o); LOG('exact-normals', { branch: job.branchName, zones: rows.length }); }
+      if (!nm || nm.derived || JSON.stringify(nm.spans) !== JSON.stringify(spans)) { all[k] = nm = { at: now, spans: spans }; var o = {}; o[ZONE_NORMALS] = all; await sset(o); LOG('exact-normals', { branch: job.branchName, zones: rows.length }); }
     }
-    // no guessing: until every zone's normal time was SEEN in Weevi (branch normal, settled), the normal way is used
-    if (!nm || !nm.spans) return { ok: false, why: 'zone normal times not learned yet (needs the branch normal for a moment)' };
+    /* 4.51.0 worked out ONCE when nothing was learned yet. Before, exact zone times could not run until the branch
+       had been normal and settled for a while, and in the meantime the old "add / remove minutes" way ran (the way
+       that runs away when Weevi is slow: BT Broumana Dec 19). Up to now every zone change was made with Weevi's
+       "Add/Remove time for all related zones", which moves ALL zones of the branch by the same minutes, so each
+       zone's normal = its time now - (main zone now - main zone normal). Only when the main zones agree, this PC never
+       made an exact save on the branch (no half-done state), and the result is sane; stored, and replaced by what is
+       really seen in Weevi the first time the branch is normal and settled. */
+    if ((!nm || !nm.spans) && oneMain && !last && isFinite(sv0.zone) && isFinite(sv0.base)) {
+      var shift = sv0.zone - sv0.base, dsp = {}, odd = [];
+      if (Math.abs(shift) <= 120) {
+        rows.forEach(function (z) { var n = z.span - shift; if (n >= 5 && n <= 200) dsp[z.id] = n; else odd.push(z.title + ' ' + z.span); });
+        if (Object.keys(dsp).length) {
+          all[k] = nm = { at: now, spans: dsp, derived: true, shift: shift }; var od = {}; od[ZONE_NORMALS] = all; await sset(od);
+          LOG('exact-normals-derived', { branch: job.branchName, zones: Object.keys(dsp).length, shift: shift, main: sv0.zoneName + ' ' + sv0.zone + ' (normal ' + sv0.base + ')', skipped: odd.slice(0, 6) });
+        }
+      }
+    }
+    if (!nm || !nm.spans) return { ok: false, why: 'zone normal times unknown: ' + (!oneMain ? 'the main zones differ (' + (sv0.zones || []).join('/') + ')' : last ? 'an earlier exact change was not proven' : 'the main zone is ' + sv0.zone + ', far from its normal ' + sv0.base) };
     var plan = rows.filter(function (z) { return nm.spans[z.id] > 0; }).map(function (z) {
       var n = nm.spans[z.id];
       return { id: z.id, title: z.title, now: z.span, normal: n, want: n + extra };
@@ -903,7 +959,7 @@
       LOG('zone-off', { branch: job.branchName, zone: main[0] + ' ' + vals.join('/'), should: want, normal: base, busy: extra });
       // 4.50.0: with exact zone times, a wrong zone is never "fixed by adding minutes" here: the delivery-time job
       // runs again and SETS every zone to its exact time (safe even if Weevi is slow)
-      if (job.exact === true && !TEST_DRY && !((await sget([EXACT_OFF]))[EXACT_OFF])) { zoneCache = null; await recheckIn(k, 60000); return true; }
+      if (job.exact === true && !TEST_DRY && !(await flagOn(EXACT_OFF, job))) { zoneCache = null; await recheckIn(k, 60000); return true; }
       var mine = (st[SPAN_MINE] || {})[k], lastSave = mine ? Number(mine.at) || 0 : 0;
       var twice = seen != null && o.bad === seen && now - (o.badAt || now) >= 120000;
       // the OLD time (from before this PC's last save, or before its last zone fix) may only mean the Zones list is
@@ -978,10 +1034,35 @@
     var vals = zs.map(function (z) { return z.span; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
     return { ok: true, busy: br.busy ? br.busySpan : 0, span: br.span, zone: vals.length === 1 ? vals[0] : null, zones: vals, base: main[1], zoneName: main[0] };
   }
+  /* 4.51.0 exact zone times: Busy (on / off + minutes) and, when needed, the delivery span through Weevi's own
+     Location Settings form, with "Add/Remove time for all related zones" left EMPTY: every value is SET, nothing is
+     added, so it is safe to send again. Used when Weevi's direct request is stopped for this brand or fails
+     (before, exact mode only had the direct request: when Weevi refused it, Busy never changed). */
+  async function busyFormSave(job, extra, spanTo) {
+    var id = String(job.branchId);
+    var op = await page('spanOpen', { id: id }, 15000);
+    if (!op || !op.ok) { await page('spanClose', {}, 5000); return { ok: false, why: 'settings did not open (' + ((op && op.why) || 'no answer') + ')' }; }
+    var undo = async function () {
+      await page('busySet', { id: id, busy: op.busy, bd: op.bd, bh: op.bh, bm: op.bm, changes: '' }, 8000);
+      await page('spanSet', { id: id, d: op.d, h: op.h, m: op.m }, 5000);
+      await page('spanClose', {}, 5000);
+    };
+    if (spanTo != null) {
+      var v = hm(spanTo), set = await page('spanSet', { id: id, d: v.d, h: v.h, m: v.m }, 5000);
+      if (!set || !set.ok) { await undo(); return { ok: false, why: 'delivery time did not stick' }; }
+    }
+    var bv = hm(extra);
+    var bs = await page('busySet', { id: id, busy: extra > 0, bd: bv.d, bh: bv.h, bm: extra > 0 ? bv.m : null, changes: '' }, 8000);
+    if (!bs || !bs.ok) { await undo(); return { ok: false, why: 'Busy did not stick (' + ((bs && bs.why) || 'no answer') + ')' }; }
+    var sv = await page('spanSave', { id: id }, 60000);
+    if (sv && sv.clicked === false) { await undo(); return { ok: false, why: 'SAVE button not found' }; }
+    if (!sv || !sv.ok) { await page('spanClose', {}, 5000); return { ok: false, why: 'SAVE did not finish' }; }
+    return { ok: true };
+  }
   async function spanTarget(k, job) {
     var sv0 = await serverBranch(job);
     if (!sv0.ok) { LOG('span-target-fallback', { branch: job.branchName, why: sv0.why }); return 'fallback'; }
-    if (sv0.zone == null && job.exact === true && !TEST_DRY && !((await sget([EXACT_OFF]))[EXACT_OFF])) sv0.zone = sv0.zones[0];   // exact: every zone is set anyway
+    if (sv0.zone == null && job.exact === true && !TEST_DRY && !(await flagOn(EXACT_OFF, job))) sv0.zone = sv0.zones[0];   // exact: every zone is set anyway
     if (sv0.zone == null) { LOG('span-target-fallback', { branch: job.branchName, why: 'main zones differ: ' + sv0.zones.join('/') }); return 'fallback'; }
     var normal = Number(job.normal);
     var own = job.own != null ? Number(job.own) : (typeof job.want === 'number' ? job.want : null);
@@ -1000,22 +1081,29 @@
     // was sent again, then BOTH landed (zone changes are "add / remove minutes"), so zones ran away: Rd MDC and BT MDC
     // swung between -55 / -20 and 125 / 70 min (Dec 17 18:00-19:35), Level Two went to 15, Jounieh to 20. Now nothing
     // is sent again for 30 min while Weevi still shows the old zone; after 8 min the agents get a note to check Weevi.
-    var exactOn = job.exact === true && !TEST_DRY && !(exactBad[k] && Date.now() - exactBad[k] < 6 * 3600000) && !((await sget([EXACT_OFF]))[EXACT_OFF]);
-    if (job.exact === false) { try { chrome.storage.local.remove(EXACT_OFF); } catch (e) {} }   // only the editor switch OFF clears it
-    // 4.50.1: the 30-min wait after an "add / remove minutes" save is NEVER dropped (4.50.0 dropped it when exact
-    // was on, then exact could not run yet and the old way sent -20 six times: BT Broumana Dec 19 13:37-13:51).
-    // Exact saves do not set it, so after an exact save nothing waits.
+    var exactOn = job.exact === true && !TEST_DRY && !(await flagOn(EXACT_OFF, job));
+    if (job.exact === false) await flagClear(EXACT_OFF, job);                 // only the editor switch OFF clears it (this brand only)
+    // 4.50.1: the 30-min wait after an "add / remove minutes" save is NEVER dropped for that way.
+    // 4.51.0: with exact zone times the wait is not needed: exact values are SET, so sending them while an old
+    // "add / remove" save may still land is safe. The old save is watched for its 30 min instead: Weevi is read
+    // again every 3 min and, if it lands late and moves the zones, they are set back to their exact times.
+    var pendWatch = false;
     if (pend) {
       if (sv0.zone === pend.expect) { delete tp[k]; delete spanHold[k]; LOG('span-target-landed', { branch: job.branchName, brand: String(job.brand || ''), zone: sv0.zone, ago: Math.round((now - pend.at) / 1000) + 's' }); }
-      else if (sv0.zone === pend.from && now - pend.at < TPEND_WAIT_MS) {
-        if (!spanHold[k]) LOG('span-target-wait', { branch: job.branchName, zone: sv0.zone, expected: pend.expect, ago: Math.round((now - pend.at) / 1000) + 's' });
-        if (!pend.told && now - pend.at > TPEND_TELL_MS) {
-          pend.told = true; await keep();
-          LOG('span-target-late', { branch: job.branchName, zone: sv0.zone, expected: pend.expect, ago: Math.round((now - pend.at) / 60000) + 'm' });
-          try { chrome.runtime.sendMessage({ type: 'notify', kind: 'time', title: wTitle(job, 'Weevi is slow (' + sv0.zone + 'm)', job.branchName), message: 'Saved ' + Math.round((now - pend.at) / 60000) + ' min ago as ' + pend.expect + 'm, Weevi still shows ' + sv0.zone + 'm. The extension will not send it again (that would add the minutes twice). If it is urgent, check it in Weevi.' }, function () { void chrome.runtime.lastError; }); } catch (x) {}
+      else if (now - pend.at < TPEND_WAIT_MS && (exactOn || sv0.zone === pend.from)) {
+        if (exactOn) {
+          pendWatch = true;
+          if (!pend.watchSaid) { pend.watchSaid = true; await keep(); LOG('exact-watch-old-save', { branch: job.branchName, zone: sv0.zone, oldSave: pend.from + '→' + pend.expect, ago: Math.round((now - pend.at) / 1000) + 's' }); }
+        } else {
+          if (!spanHold[k]) LOG('span-target-wait', { branch: job.branchName, zone: sv0.zone, expected: pend.expect, ago: Math.round((now - pend.at) / 1000) + 's' });
+          if (!pend.told && now - pend.at > TPEND_TELL_MS) {
+            pend.told = true; await keep();
+            LOG('span-target-late', { branch: job.branchName, zone: sv0.zone, expected: pend.expect, ago: Math.round((now - pend.at) / 60000) + 'm' });
+            try { chrome.runtime.sendMessage({ type: 'notify', kind: 'time', title: wTitle(job, 'Weevi is slow (' + sv0.zone + 'm)', job.branchName), message: 'Saved ' + Math.round((now - pend.at) / 60000) + ' min ago as ' + pend.expect + 'm, Weevi still shows ' + sv0.zone + 'm. The extension will not send it again (that would add the minutes twice). If it is urgent, check it in Weevi.' }, function () { void chrome.runtime.lastError; }); } catch (x) {}
+          }
+          spanHold[k] = { until: now + 2 * 60000, at: job.at };   // read Weevi again in 2 min, not every few seconds
+          await recheckIn(k, 3 * 60000); return;
         }
-        spanHold[k] = { until: now + 2 * 60000, at: job.at };   // read Weevi again in 2 min, not every few seconds
-        await recheckIn(k, 3 * 60000); return;
       } else { LOG('span-target-pend-drop', { branch: job.branchName, zone: sv0.zone, expected: pend.expect, from: pend.from }); delete tp[k]; delete spanHold[k]; }
     }
     var zDelta = wantZone - sv0.zone;
@@ -1024,68 +1112,107 @@
     var done = function (msg) { states[k] = backToNormal ? 'normal' : target; adds[k] = extra; if (!extra) delete adds[k]; conv[k] = { zone: wantZone, busy: extra, at: now }; };
     if (exactOn) {
       if (itemBusy) return;
-      var quietX = backToNormal && states[k] === 'normal' && !tp[k];          // + nothing sent for 30 min (exactPlan)
+      /* 4.51.0: with exact zone times ON the old "add / remove minutes" way is NEVER used as a fallback (it is the
+         way that runs away when Weevi is slow or a save lands twice). When exact cannot run, nothing is changed,
+         the agents are told, and it is tried again. The only way back to the old way is the safety stop below
+         (a zone save changed other settings: put back and switched off for this brand on this PC). */
+      var tellOnce = function (what, text) {
+        var t = exactTold[k + '|' + what]; if (t && Date.now() - t < 3600000) return; exactTold[k + '|' + what] = Date.now();
+        try { chrome.runtime.sendMessage({ type: 'notify', kind: 'time', sticky: true, title: wTitle(job, what, job.branchName), message: text }, function () { void chrome.runtime.lastError; }); } catch (x) {}
+      };
+      if (exactBad[k] && Date.now() - exactBad[k] < EXACT_BAD_MS) {
+        return spanFail(k, job, 'exact: Weevi refused a zone save ' + Math.round((Date.now() - exactBad[k]) / 60000) + ' min ago, tried again after ' + Math.round(EXACT_BAD_MS / 60000) + ' min');
+      }
+      var quietX = backToNormal && states[k] === 'normal' && !tp[k];          // + the last exact save proven, 30 min old (exactPlan)
       var xp = await exactPlan(k, job, sv0, extra, quietX);
       if (!xp.ok) {
         LOG('exact-skip', { branch: job.branchName, why: xp.why });
-        if (/look wrong/.test(xp.why)) { try { chrome.runtime.sendMessage({ type: 'notify', kind: 'time', sticky: true, title: wTitle(job, 'Check zone times', job.branchName), message: xp.why + '. Not changed: please check the zones in Weevi.' }, function () { void chrome.runtime.lastError; }); } catch (x) {} return spanFail(k, job, xp.why); }
-      } else if (!xp.todo.length && busyOk && !needSpan) {
-        done(); await keep(); await zonesResync(k, extra);
-        return spanDone(k, job, (extra ? 'busy +' + extra + ' min' : 'normal') + ', all ' + xp.plan.length + ' zones exact (' + sv0.zoneName + ' ' + sv0.zone + 'm)', { target: true });
-      } else {
-        var sinceX = exactAt[k] ? Date.now() - exactAt[k].at : 0;
-        if (exactAt[k] && exactAt[k].sig === JSON.stringify(xp.plan.map(function (p) { return p.want; })) + '|' + extra && sinceX < EXACT_RESEND_MS) {
-          // just sent the same: Weevi is slow. Read again soon; sending again later is safe (same exact values)
-          await recheckIn(k, 60000); return;
-        }
-        var sayX = extra ? 'Busy ' + extra + ' min' : 'Busy off';
-        showSpan('Weevi · ' + job.branchName + ': ' + sayX + ', ' + xp.todo.length + ' zone' + (xp.todo.length > 1 ? 's' : '') + ' set exactly…');
-        var tx = Date.now(), errX = '', restored = false, sent = 0;
-        if (!busyOk || needSpan) {
-          var fb = null;
-          try { fb = await fastSpanSave(job, { busy: extra > 0, rush: extra, span: needSpan ? normal : null, changes: '' }); } catch (e) { fb = { ok: false, why: String(e && e.message || e) }; }
-          if (!fb || !fb.ok) { errX = 'Busy: ' + (fb && fb.why || 'no answer'); restored = !!(fb && fb.restored); }
-        }
-        // 4 cities at a time (each one still read back and checked); the first city alone, as a check of the way
-        var EXACT_PAR = 4;
-        for (var zi = 0; zi < xp.todo.length && !restored;) {
-          var group = xp.todo.slice(zi, zi + (zi === 0 ? 1 : EXACT_PAR)); zi += group.length;
-          var res = await Promise.all(group.map(function (t) {
-            return zoneSaveExact(job, t.id, t.want).catch(function (e) { return { ok: false, why: String(e && e.message || e) }; });
-          }));
-          res.forEach(function (zr2) {
-            if (zr2 && zr2.ok) { if (!zr2.same) sent++; } else { errX = errX || (zr2 && zr2.why) || 'no answer'; if (zr2 && zr2.restored) restored = true; if (zr2 && zr2.refused) { exactBad[k] = Date.now(); restored = true; } }
-          });
-          await sleep(150);
-        }
-        var sigX = JSON.stringify(xp.plan.map(function (p) { return p.want; })) + '|' + extra, prevX = exactAt[k];
-        exactAt[k] = { at: Date.now(), sig: sigX, first: prevX && prevX.sig === sigX ? prevX.first : Date.now(), told: !!(prevX && prevX.sig === sigX && prevX.told) };
-        if (!exactAt[k].told && Date.now() - exactAt[k].first > EXACT_TELL_MS) {
-          exactAt[k].told = true;
-          LOG('exact-late', { branch: job.branchName, mins: Math.round((Date.now() - exactAt[k].first) / 60000) });
-          try { chrome.runtime.sendMessage({ type: 'notify', kind: 'time', title: wTitle(job, 'Weevi is slow', job.branchName), message: 'The zone times were set ' + Math.round((Date.now() - exactAt[k].first) / 60000) + ' min ago and Weevi does not show them yet. They are sent again every 3 min (safe: exact values). If it is urgent, check Weevi.' }, function () { void chrome.runtime.lastError; }); } catch (x) {}
-        }
-        LOG('exact-save', { branch: job.branchName, busy: extra, zones: xp.todo.length, sent: sent, plan: xp.todo.slice(0, 6).map(function (p) { return p.title + ' ' + p.now + '→' + p.want; }), ok: !errX, why: errX, secs: Math.round((Date.now() - tx) / 100) / 10 });
-        if (!restored) {
-          for (var xt = 0; xt < 6; xt++) {                        // proof: Weevi's server shows every zone exact
-            await sleep(xt < 2 ? 2000 : 5000);
-            var sv1 = await serverBranch(job);
-            if (!sv1.ok) continue;
-            var xp1 = await exactPlan(k, job, sv1, extra, false);
-            if (xp1.ok && !xp1.todo.length && (extra > 0 ? sv1.busy === extra : !sv1.busy)) {
-              done(); delete tp[k]; await keep(); await mineSet(k, extra, [sv0.busy, sv0.busy]); await zonesResync(k, extra);
-              showSpan('✓ Weevi · ' + job.branchName + ': ' + sayX + ' — all ' + xp1.plan.length + ' zones exact.');
-              return spanDone(k, job, sayX + ', ' + xp.todo.length + ' zones set exactly (' + sv0.zoneName + ' ' + sv0.zone + '→' + wantZone + 'm, exact)', { target: true });
-            }
-          }
-          states[k] = backToNormal ? 'normal' : target; adds[k] = extra; if (!extra) delete adds[k]; await keep();
-          await recheckIn(k, 2 * 60000);                         // Weevi slow: checked again, and sent again (safe) after 3 min
-          return spanFail(k, job, errX ? 'exact: ' + errX : 'exact: saved, Weevi not showing it yet (checked again in 2 min)');
-        }
-        // a zone save changed other settings (put back, switched off) or Weevi refused it (this branch: normal way
-        // for 6 h): the normal way below takes over now
-        LOG('exact-to-normal', { branch: job.branchName, why: errX });
+        tellOnce('Check zone times', 'Delivery time ' + (extra ? '(Busy ' + extra + ' min)' : '(back to normal)') + ' NOT changed: ' + xp.why + '. Please check the zones in Weevi. It is tried again by itself.');
+        return spanFail(k, job, 'exact: ' + xp.why);
       }
+      if (!xp.todo.length && busyOk && !needSpan) {
+        done(); if (!pendWatch) delete tp[k]; await keep(); await zonesResync(k, extra);
+        var lastX = ((await sget([EXACT_LAST]))[EXACT_LAST] || {})[k];
+        if (lastX && !lastX.ok) await exactLastSet(k, true);           // a slow save, proven now: learning may go on again
+        if (pendWatch) await recheckIn(k, 3 * 60000);
+        return spanDone(k, job, (extra ? 'busy +' + extra + ' min' : 'normal') + ', all ' + xp.plan.length + ' zones exact (' + sv0.zoneName + ' ' + sv0.zone + 'm)', { target: true });
+      }
+      var sigX = JSON.stringify(xp.plan.map(function (p) { return p.want; })) + '|' + extra;
+      var sinceX = exactAt[k] ? Date.now() - exactAt[k].at : 0;
+      if (exactAt[k] && exactAt[k].sig === sigX && sinceX < EXACT_RESEND_MS) {
+        // just sent the same: Weevi is slow. Read again soon; sending again later is safe (same exact values)
+        await recheckIn(k, 60000); return;
+      }
+      var sayX = extra ? 'Busy ' + extra + ' min' : 'Busy off';
+      showSpan('Weevi · ' + job.branchName + ': ' + sayX + ', ' + xp.todo.length + ' zone' + (xp.todo.length !== 1 ? 's' : '') + ' set exactly…');
+      var tx = Date.now(), errX = '', restored = false, refused = false, sent = 0, busyHow = '';
+      await exactLastSet(k, false);                                    // written BEFORE saving: a reload never learns a half-done state
+      if (!busyOk || needSpan) {
+        // Busy is SET (on / off + minutes), never added: safe to send again. Weevi's own request first, the
+        // Location Settings form (zones field EMPTY) when that way is stopped for this brand or fails.
+        var fb = null, apiOk = !(fastBad[k] && Date.now() - fastBad[k] < 6 * 3600000) && !(await flagOn(FAST_SPAN_OFF, job));
+        if (apiOk) {
+          try { fb = await fastSpanSave(job, { busy: extra > 0, rush: extra, span: needSpan ? normal : null, changes: '' }); } catch (e) { fb = { ok: false, why: String(e && e.message || e) }; }
+          if (fb && !fb.ok && !fb.restored) fastBad[k] = Date.now();
+          busyHow = fb && fb.ok ? 'direct' : '';
+        }
+        if (!fb || !fb.ok) {
+          spanSince = Date.now();
+          var ff = await busyFormSave(job, extra, needSpan ? normal : null);
+          busyHow = ff.ok ? 'form' : '';
+          if (!ff.ok) errX = 'Busy: ' + (fb && fb.why ? fb.why + ' / ' : '') + 'form: ' + ff.why;
+        }
+      }
+      // 4 cities at a time (each one still read back and checked); the first city alone, as a check of the way
+      var EXACT_PAR = 4;
+      for (var zi = 0; zi < xp.todo.length && !restored && !refused;) {
+        spanSince = Date.now();                                        // heartbeat: a branch with many zones is still alive (spanKick)
+        var group = xp.todo.slice(zi, zi + (zi === 0 ? 1 : EXACT_PAR)); zi += group.length;
+        var res = await Promise.all(group.map(function (t) {
+          return zoneSaveExact(job, t.id, t.want).catch(function (e) { return { ok: false, why: String(e && e.message || e) }; });
+        }));
+        res.forEach(function (zr2) {
+          if (zr2 && zr2.ok) { if (!zr2.same) sent++; } else { errX = errX || (zr2 && zr2.why) || 'no answer'; if (zr2 && zr2.restored) restored = true; if (zr2 && zr2.refused) refused = true; }
+        });
+        await sleep(150);
+      }
+      var prevX = exactAt[k];
+      exactAt[k] = { at: Date.now(), sig: sigX, first: prevX && prevX.sig === sigX ? prevX.first : Date.now(), told: !!(prevX && prevX.sig === sigX && prevX.told) };
+      if (!exactAt[k].told && Date.now() - exactAt[k].first > EXACT_TELL_MS) {
+        exactAt[k].told = true;
+        LOG('exact-late', { branch: job.branchName, mins: Math.round((Date.now() - exactAt[k].first) / 60000) });
+        try { chrome.runtime.sendMessage({ type: 'notify', kind: 'time', title: wTitle(job, 'Weevi is slow', job.branchName), message: 'The zone times were set ' + Math.round((Date.now() - exactAt[k].first) / 60000) + ' min ago and Weevi does not show them yet. They are sent again every 3 min (safe: exact values). If it is urgent, check Weevi.' }, function () { void chrome.runtime.lastError; }); } catch (x) {}
+      }
+      LOG('exact-save', { branch: job.branchName, busy: extra, busyBy: busyHow || (busyOk && !needSpan ? 'same' : 'failed'), zones: xp.todo.length, sent: sent, plan: xp.todo.slice(0, 6).map(function (p) { return p.title + ' ' + p.now + '→' + p.want; }), ok: !errX, why: errX, secs: Math.round((Date.now() - tx) / 100) / 10 });
+      if (refused) {
+        exactBad[k] = Date.now();
+        tellOnce('Weevi refused a zone time', 'Weevi refused to save a zone of this branch (' + errX + '). The delivery time may be wrong: please check the zones in Weevi. Tried again in ' + Math.round(EXACT_BAD_MS / 60000) + ' min.');
+        states[k] = backToNormal ? 'normal' : target; adds[k] = extra; if (!extra) delete adds[k]; await keep();
+        return spanFail(k, job, 'exact: ' + errX);
+      }
+      if (!restored) {
+        for (var xt = 0; xt < 6; xt++) {                        // proof: Weevi's server shows every zone exact
+          await sleep(xt < 2 ? 2000 : 5000);
+          var sv1 = await serverBranch(job);
+          if (!sv1.ok) continue;
+          var xp1 = await exactPlan(k, job, sv1, extra, false);
+          if (xp1.ok && !xp1.todo.length && (extra > 0 ? sv1.busy === extra : !sv1.busy)) {
+            done(); if (!pendWatch) delete tp[k]; await keep(); await exactLastSet(k, true); await mineSet(k, extra, [sv0.busy, sv0.busy]); await zonesResync(k, extra);
+            if (pendWatch) await recheckIn(k, 3 * 60000);
+            showSpan('✓ Weevi · ' + job.branchName + ': ' + sayX + ' — all ' + xp1.plan.length + ' zones exact.');
+            return spanDone(k, job, sayX + ', ' + xp.todo.length + ' zones set exactly (' + sv0.zoneName + ' ' + sv0.zone + '→' + wantZone + 'm, exact)', { target: true });
+          }
+        }
+        states[k] = backToNormal ? 'normal' : target; adds[k] = extra; if (!extra) delete adds[k]; await keep();
+        await recheckIn(k, 2 * 60000);                         // Weevi slow: checked again, and sent again (safe) after 3 min
+        return spanFail(k, job, errX ? 'exact: ' + errX : 'exact: saved, Weevi not showing it yet (checked again in 2 min)');
+      }
+      // a zone save changed other settings: put back, exact switched off for this brand on this PC (alert shown).
+      // Nothing more in this run (some zones may already be exact, so this read is old): the next run reads Weevi
+      // fresh and takes the normal way (with its 30-min wait after each save).
+      LOG('exact-to-normal', { branch: job.branchName, why: errX });
+      await recheckIn(k, 60000);
+      return spanFail(k, job, 'exact zone times switched off (' + errX + '): the normal way from the next run');
     }
     if (!zDelta && busyOk && !needSpan) {
       done(); await keep();
@@ -1106,12 +1233,12 @@
     showSpan('Weevi · ' + job.branchName + ': ' + say + sayZ + because + '…');
     // 4.46.0 fast delivery time: one direct save instead of the Location Settings form (falls back to the form).
     // Stopped after a bad save: it starts again only after the manager switches it OFF (and ON) in the links editor.
-    if (job.fast === false) { try { chrome.storage.local.remove(FAST_SPAN_OFF); } catch (e) {} }
+    if (job.fast === false) await flagClear(FAST_SPAN_OFF, job);
     // 4.49.1 (logs Dec 16, DD Achrafieh): Weevi refused the fast save (400) 29 times in a row and each time the job
     // stopped there, so Busy +15 never reached Weevi. Now a refused save goes on with the normal form at once, and
     // that branch skips the fast way for 6 hours.
     var fastSkip = fastBad[k] && Date.now() - fastBad[k] < 6 * 3600000;
-    if (job.fast === true && !TEST_DRY && !fastSkip && !((await sget([FAST_SPAN_OFF]))[FAST_SPAN_OFF])) {
+    if (job.fast === true && !TEST_DRY && !fastSkip && !(await flagOn(FAST_SPAN_OFF, job))) {
       tp[k] = { from: sv0.zone, expect: wantZone, at: Date.now(), busy: extra }; await keep();   // before saving: never typed twice
       var fs = null;
       try { fs = await fastSpanSave(job, { busy: extra > 0, rush: extra, span: needSpan ? normal : null, changes: zDelta || '' }); }
@@ -1216,7 +1343,7 @@
       var tr = await spanTarget(k, job); if (tr !== 'fallback') return;
       // 4.50.0: with exact zone times the old "add / remove minutes" way is never used when Weevi could not be read:
       // read again in 2 min (that way could add the minutes twice when Weevi is slow)
-      if (job.exact === true && !TEST_DRY && !((await sget([EXACT_OFF]))[EXACT_OFF])) { await recheckIn(k, 2 * 60000); return spanFail(k, job, 'Weevi zones could not be read: tried again in 2 min'); }
+      if (job.exact === true && !TEST_DRY && !(await flagOn(EXACT_OFF, job))) { await recheckIn(k, 2 * 60000); return spanFail(k, job, 'Weevi zones could not be read: tried again in 2 min'); }
     }
     var st = await sget([SPAN_NORMAL, SPAN_STATE]);
     var normals = st[SPAN_NORMAL] || {}, states = st[SPAN_STATE] || {};

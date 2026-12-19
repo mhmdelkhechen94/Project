@@ -1988,7 +1988,9 @@
   // 4.46.0: "Weevi fast delivery time" switch of a brand (Toters Links Editor, Fast mode row)
   function fastSpan(page) { var o = page === 'rd' ? TL : (TL.brands && TL.brands[page]) || null; return !!(o && o.auto && o.auto.weeviSpanDirect === true); }
   // 4.50.0 exact zone times: every city zone is SET to its own time (never "add / remove minutes")
-  function exactSpan(page) { var o = page === 'rd' ? TL : (TL.brands && TL.brands[page]) || null; return !!(o && o.auto && o.auto.weeviZonesExact === true); }
+  // 4.51.0: ON unless the switch was turned OFF in the links editor (the old "add / remove minutes" way runs away
+  // when Weevi is slow or a save lands twice: exact values never do)
+  function exactSpan(page) { var o = page === 'rd' ? TL : (TL.brands && TL.brands[page]) || null; return !!o && !(o.auto && o.auto.weeviZonesExact === false); }
   function linksFor(b) {
     var br = brandOf(b);
     if (br === 'rd') return TL;
@@ -2673,7 +2675,9 @@
     var page = PAGE_BRAND || 'rd', W = weeviFor(page); if (!W || !W.branches) return;
     var out = {};
     branches.forEach(function (b) {
-      var bk = baseKey(b.name), x = W.branches[bk]; if (!x || !x.branchId) return;
+      var bk = baseKey(b.name), x = W.branches[bk];
+      if ((!x || !x.branchId) && (BRANCH_ALIAS[page] || {})[bk] && W.branches[BRANCH_ALIAS[page][bk]]) { bk = BRANCH_ALIAS[page][bk]; x = W.branches[bk]; }   // 4.51.0: other name
+      if (!x || !x.branchId) return;
       var w = appMins(page, bk, spanWant(b)), fx = fixedNormal(page, bk), n = fx != null ? fx : normals[String(W.api).replace(/\/+$/, '') + '|' + x.branchId];
       if (resetOn(String(W.api).replace(/\/+$/, '') + '|' + x.branchId)) w = 'normal';   // "Return to normal": linked branches follow it down
       out[bk] = { mins: w === 'normal' ? null : w, normal: n == null ? null : Number(n), id: String(x.branchId) };
@@ -3099,8 +3103,11 @@
     Object.keys(W.branches).forEach(function (bk) {
       var x = W.branches[bk]; if (!x || !x.branchId || seen[x.branchId]) return;
       if (spanSkip(page, bk)) return;                     // dine-in branch: its Weevi time is never touched
-      var b = null;
+      var b = null, alias = BRANCH_ALIAS[page] || {};
       branches.forEach(function (y) { if (!b && baseKey(y.name) === bk) b = y; });
+      // 4.51.0: the same branch under its other name on the briefing (BT "BDC" = Badaro, RD "KDC" = Jounieh …):
+      // before, its posted time was not found and Weevi was kept at normal
+      if (!b) branches.forEach(function (y) { if (!b && alias[baseKey(y.name)] === bk) b = y; });
       if (!b) { var others = Object.keys(W.branches).filter(function (k2) { return W.branches[k2] && W.branches[k2].branchId === x.branchId; });
         branches.forEach(function (y) { if (!b && others.indexOf(baseKey(y.name)) >= 0) b = y; }); }
       seen[x.branchId] = 1;
