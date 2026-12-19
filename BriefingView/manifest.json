@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Briefing View (Call Center)",
-  "version": "4.51.1",
+  "version": "4.52.0",
   "minimum_chrome_version": "88",
   "description": "Clear redesign of the CaterInsight briefing page with alerts, plus Toters and Weevi helpers that find the linked items and prepare the change, and a read-only check that Toters / Weevi match the briefing. Items: the agent presses Confirm / Apply. Toters modifiers: confirmed automatically after every check.",
   "icons": {

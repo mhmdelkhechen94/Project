@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.51.1 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.52.0 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
 THIS ZIP (4.48.0, Dec 16 2026)
@@ -298,3 +298,14 @@ IF SOMETHING IS WRONG
 - If Weevi refuses one zone, the extension tries it once more, then leaves only that zone alone for 6 hours
   and shows an alert with the zone name and the value to type by hand. Every other zone is still set
   (before, one refused zone stopped the whole branch half-way).
+
+4.52.0 (Dec 20 2026) - THE OLD "ADD / REMOVE MINUTES" WAY IS GONE FOR GOOD
+- Logs Dec 19: one zone save that Weevi changed a little switched Deek Duke (18:25) and Bartartine (16:57) back to
+  the old "add / remove minutes" way for the rest of the night, and it ran away again (DD Achrafieh -10, Jounieh
+  0 / 120 / 25, BT Hazmieh 25, Broumana 5).
+- Now every brand ALWAYS sets each zone to its exact time. No switch, no saved flag and no error can bring the old way back.
+- A zone that cannot be saved safely is put back and left alone for 6 hours (alert with the time to type by hand).
+  Every other zone is still set.
+- Weevi rewriting a zone's public name is no longer seen as a problem, and a zone's picture is no longer removed.
+- Zones pushed to 0 by the old way are set back to their exact time too.
+- The links editor switch "Weevi exact zone times" no longer matters (always exact).

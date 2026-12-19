@@ -53,7 +53,8 @@ function runScenario(sc, verbose) {
         });
       } else if (zones[id]) {
         const v = Number(body.deliverySpan);
-        if (sc.zoneSideEffect) zones[id].phone = 'changed by Weevi';
+        if (body.phone === undefined) delete zones[id].phone; else zones[id].phone = body.phone;   // the record as sent (a put-back restores it)
+        if (sc.zoneSideEffect && sc.zoneSideEffect.indexOf(id) >= 0 && v !== zones[id].deliverySpan) zones[id].phone = 'changed by Weevi';   // the put-back save (old time) does not do it
         accept(function () { zones[id].deliverySpan = v; zones[id].BranchPositions = [{ id: Math.random(), lat: zones[id].BranchPositions[0].lat, lng: zones[id].BranchPositions[0].lng }]; });
       } else return { status: 404, body: 'no record' };
       return { status: 200, body: '{}' };
@@ -169,11 +170,15 @@ const SCEN = [
   { name: 'Exact ON, an old add/remove save (+15) from before the update lands 20 min late', exact: true, branch: DD, start: {}, lag: 1,
     preQueue: [{ atMin: 20, delta: 15 }], storage: { 'bxv-span-tpend': { 'https://api.weevi.com|591': { from: 40, expect: 55, at: Date.UTC(2026, 11, 19, 9, 55), busy: 15 } } },
     timeline: [{ at: 0, want: 'normal' }], minutes: 80, allowExtra: 15, maxBadMin: 5 },
-  { name: 'Exact ON, a zone save changes another setting (put back, exact stops for this brand, old way takes over)', exact: true, branch: DD, start: {}, lag: 0.5, zoneSideEffect: true,
-    timeline: [{ at: 5, want: 55 }, { at: 60, want: 'normal' }], minutes: 120 },
+  { name: 'Exact ON, saving ONE zone (Sassine) changes another setting: that zone put back + left alone, the others still change, never the old way', exact: true, branch: DD, start: {}, lag: 0.5, zoneSideEffect: [5003],
+    timeline: [{ at: 5, want: 55 }, { at: 60, want: 'normal' }, { at: 80, want: 60 }], minutes: 120, endFrozen: [5003] },
   { name: 'Exact ON, Weevi always refuses ONE zone (Gemmayze): the other zones still change, that one is left alone + alert', exact: true, branch: DD, start: {}, lag: 1, refuseZoneIds: [5002],
     timeline: [{ at: 5, want: 55 }, { at: 60, want: 'normal' }, { at: 90, want: 70 }], minutes: 130, frozen: [5002] },
-  { name: 'OLD WAY (exact OFF), Weevi very slow (35 min late) - for comparison', exact: false, branch: DD, start: {}, lag: 35, timeline: UPDOWN, minutes: 320, informative: true }
+  { name: 'Tonight (Dec 19): PC still has the old "exact switched off" flag, zones pushed to 0 by the old way: set back exactly, never add/remove', exact: true, branch: DD, start: { shift: -40 }, lag: 2,
+    storage: { 'bxv-exact-off': { at: Date.UTC(2026, 11, 19, 16, 25), branch: 'DD Achrafieh' },
+      'bxv-zone-normals': { 'https://api.weevi.com|591': { at: Date.UTC(2026, 11, 19, 16, 19), spans: { 5001: 40, 5002: 45, 5003: 40, 5004: 50 } } } },
+    timeline: [{ at: 0, want: 'normal' }, { at: 30, want: 55 }, { at: 70, want: 'normal' }], minutes: 110, allowLowUntil: 6 },
+  { name: 'Editor switch "exact zone times" OFF (old setting): still exact, Weevi very slow (35 min late)', exact: false, branch: DD, start: {}, lag: 35, timeline: UPDOWN, minutes: 320 }
 ];
 
 (async function main() {
@@ -189,9 +194,11 @@ const SCEN = [
     r.seen.forEach((s) => s.z.forEach((z) => {
       const n = B.zones.filter((x) => String(x.id) === z.id)[0].normal;
       if ((sc.frozen || []).indexOf(Number(z.id)) >= 0) { if (z.s !== n) bad.push('min ' + s.t.toFixed(1) + ': refused zone ' + z.id + ' changed to ' + z.s); return; }
+      if ((sc.endFrozen || []).indexOf(Number(z.id)) >= 0) return;   // put back: checked at the end
+      if (sc.allowLowUntil && s.t < sc.allowLowUntil) return;   // the starting damage, being repaired
       if (z.s < n || z.s > n + maxRaise + (sc.allowExtra || 0)) bad.push('min ' + s.t.toFixed(1) + ': zone ' + z.id + ' = ' + z.s + ' (allowed ' + n + '..' + (n + maxRaise) + ')');
     }));
-    const endOk = B.zones.every((z) => r.zones[z.id].deliverySpan === z.normal + (sc.expectNoZoneChange || (sc.frozen || []).indexOf(z.id) >= 0 ? 0 : finalWant)) && (sc.expectNoZoneChange || (finalWant ? r.branch.isRush && r.branch.rushDeliverySpan === finalWant : !r.branch.isRush));
+    const endOk = B.zones.every((z) => r.zones[z.id].deliverySpan === z.normal + (sc.expectNoZoneChange || (sc.frozen || []).concat(sc.endFrozen || []).indexOf(z.id) >= 0 ? 0 : finalWant) && r.zones[z.id].phone !== "changed by Weevi") && (sc.expectNoZoneChange || (finalWant ? r.branch.isRush && r.branch.rushDeliverySpan === finalWant : !r.branch.isRush));
     // an excursion caused by an old save landing late must be corrected within maxBadMin minutes
     let longest = 0;
     if (sc.maxBadMin) { let from = null; r.seen.forEach((s) => { const off = s.z.some((z) => z.s !== B.zones.filter((x) => String(x.id) === z.id)[0].normal); if (off && from == null) from = s.t; if (!off && from != null) { longest = Math.max(longest, s.t - from); from = null; } }); if (from != null) longest = Infinity; if (longest > sc.maxBadMin) bad.push('wrong for ' + longest.toFixed(1) + ' min (max ' + sc.maxBadMin + ')'); }
