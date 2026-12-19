@@ -648,3 +648,26 @@ html.bxv-show-original .bxv-crit { display: none; }
   letter-spacing: .2px; background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; white-space: nowrap; cursor: help; }
 html.bxv-dark .bxv-unl { background: rgba(168,85,247,.15); color: #e9d5ff; border-color: rgba(168,85,247,.45); }
 .bxv-crit-k-link .bxv-crit-dot { background: #8b5cf6; }
+
+/* 4.62.0: compact cards (the ▦ Compact button): more branches on one screen */
+html.bxv-compact .bxv-grid, html.bxv-compact .bxv-col { gap: 8px; }
+html.bxv-compact .bxv-body { padding: 8px 10px 12px; }
+html.bxv-compact .bxv-head { padding: 6px 9px; gap: 8px; }
+html.bxv-compact .bxv-avatar { width: 30px; height: 30px; border-radius: 9px; font-size: 10.5px; border-width: 2px; }
+html.bxv-compact .bxv-name { font-size: 14px !important; }
+html.bxv-compact .bxv-pill { font-size: 9px; padding: 2px 6px; }
+html.bxv-compact .bxv-inner { padding: 2px 9px 6px; }
+html.bxv-compact .bxv-sec { padding-top: 5px; }
+html.bxv-compact .bxv-sec-lbl { margin-bottom: 3px; font-size: 9.5px; }
+html.bxv-compact .bxv-list { gap: 3px; }
+html.bxv-compact .bxv-item { padding: 4px 8px 4px 12px; border-radius: 7px; }
+html.bxv-compact .bxv-item-n { font-size: 14px; min-width: 90px; flex-basis: 90px; }
+html.bxv-compact .bxv-list-back .bxv-item-n { font-size: 13.5px; }
+html.bxv-compact .bxv-foot { padding: 3px 9px 5px; font-size: 10px; }
+html.bxv-compact .bxv-card { border-radius: 10px; }
+
+/* 4.62.0: the lead brand's times stopped coming (linked times paused) */
+.bxv-leadbar { flex: 0 0 auto; padding: 7px 14px; font-size: 13px; font-weight: 700;
+  background: var(--amber-bg); color: var(--amber-text); border-bottom: 1px solid var(--amber-line); }
+.bxv-leadbar[hidden] { display: none; }
+@media (max-width: 700px) { .bxv-compact-btn { display: none !important; } }

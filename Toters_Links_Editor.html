@@ -1318,9 +1318,6 @@ input[type=search]:hover, input[type=text]:hover, select:hover { border-color: #
     paintEmailTab();
   }
   $('ccGoPcs').addEventListener('click', function () { showTab('pcs'); });
-  // kept names: older code calls these
-  function paintAuto() { paintMatrix(); }
-  function paintAutoRun() { paintAutoPc(); }
 
   /* ---------- tabs ---------- */
   var TAB = 'control'; try { TAB = localStorage.getItem('bxv-le-tab') || 'control'; } catch (e) {}

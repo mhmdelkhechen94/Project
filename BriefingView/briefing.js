@@ -247,12 +247,13 @@
   }
   function store(name, v) { try { localStorage.setItem(name, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
 
-  var ui = { filter: '', branch: '', only86: false, original: false, size: 1, dark: false,
+  var ui = { filter: '', branch: '', only86: false, original: false, size: 1, dark: false, compact: false,
     popups: true, alertBack: true, alertTime: true };
   (function () {
     var s = load('bxv-ui', {});
     ui.only86 = s && s.only86 === true;
     if (s && typeof s.size === 'number' && s.size >= 0.85 && s.size <= 1.4) ui.size = s.size;
+    ui.compact = !!(s && s.compact === true);
     if (s && typeof s.dark === 'boolean') ui.dark = s.dark;
     else ui.dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     ['popups', 'alertBack', 'alertTime'].forEach(function (k) {
@@ -260,7 +261,7 @@
     });
   })();
   function saveUi() {
-    store('bxv-ui', { only86: ui.only86, size: ui.size, dark: ui.dark,
+    store('bxv-ui', { only86: ui.only86, size: ui.size, dark: ui.dark, compact: ui.compact,
       popups: ui.popups, alertBack: ui.alertBack, alertTime: ui.alertTime });
   }
 
@@ -349,6 +350,7 @@
   var smaller = btn('bxv-sq', 'A−', 'Smaller text');
   var bigger = btn('bxv-sq', 'A+', 'Bigger text');
   var theme = btn('bxv-theme', '', '');
+  var compact = btn('bxv-ghost bxv-compact-btn', '', '');
   var gear = btn('bxv-gear', '⚙', 'Alert settings');
   gear.setAttribute('aria-haspopup', 'true');
   gear.setAttribute('aria-expanded', 'false');
@@ -357,7 +359,7 @@
   sizeGroup.setAttribute('role', 'group');
   sizeGroup.setAttribute('aria-label', 'Text size');
   sizeGroup.appendChild(smaller); sizeGroup.appendChild(bigger);
-  [only, sizeGroup, theme, gear, orig].forEach(function (b) { tools.appendChild(b); });
+  [only, sizeGroup, compact, theme, gear, orig].forEach(function (b) { tools.appendChild(b); });
   // Branch picker: on a call, choose the branch and see only its card
   var pick = el('select', 'bxv-pick');
   pick.setAttribute('aria-label', 'Show one branch');
@@ -571,6 +573,15 @@
   }
   applyTheme();
   theme.addEventListener('click', function () { ui.dark = !ui.dark; saveUi(); applyTheme(); });
+  // 4.62.0 compact cards: more branches on one screen
+  function applyCompact() {
+    document.documentElement.classList.toggle('bxv-compact', ui.compact);
+    compact.textContent = ui.compact ? '▤ Normal' : '▦ Compact';
+    compact.setAttribute('aria-pressed', ui.compact ? 'true' : 'false');
+    compact.title = ui.compact ? 'Normal-size cards' : 'Smaller cards: more branches on one screen';
+  }
+  applyCompact();
+  compact.addEventListener('click', function () { ui.compact = !ui.compact; saveUi(); applyCompact(); try { draw(); } catch (e) {} });
 
   pick.addEventListener('change', function () { ui.branch = pick.value; draw(); window.scrollTo(0, 0); });
   pick.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ui.branch) { ui.branch = ''; draw(); } });
@@ -973,7 +984,7 @@
     lastCards = cards;
     grid.textContent = '';
     var w = grid.clientWidth || body.clientWidth || 1200;
-    var n = ui.branch ? 1 : Math.max(1, Math.floor((w + 10) / (262 + 10)));   // one branch chosen: one wide card
+    var cw = ui.compact ? 210 : 262, n = ui.branch ? 1 : Math.max(1, Math.floor((w + 10) / (cw + 10)));   // one branch chosen: one wide card; compact: narrower
     var cols = [];
     for (var i = 0; i < n; i++) { var c = el('div', 'bxv-col'); grid.appendChild(c); cols.push(c); }
     cards.forEach(function (cd) {
@@ -989,14 +1000,6 @@
   });
 
   // Short code for the badge: location name, without the brand prefix
-  var BRANDS = { rd: 1, dd: 1, bt: 1 };
-  function initials(name) {
-    var w = norm(name).split(' ').filter(Boolean);
-    if (w.length > 1 && BRANDS[w[0].toLowerCase()]) w = w.slice(1);
-    if (w.length > 1 && /^(bdc|mdc)$/i.test(w[0])) w = w.slice(1);
-    if (w.length >= 2) return (w[0].charAt(0) + w[1].charAt(0)).toUpperCase();
-    return (w[0] || '?').slice(0, 3).toUpperCase();
-  }
   function timeChangedNow(b) {
     return b.times.some(function (r) {
       var ch = timeChanged[key(b.name) + '|' + r.from + '|' + r.till];
@@ -1560,7 +1563,7 @@
 
   // Compare one branch with what Toters / Weevi say
   function compareBranch(b, T, W, out, marks) {
-    var L = linksFor(b), now = Date.now();
+    var L = linksFor(b);
     var st = totersStore(b), ts = st && T && T.stores ? T.stores[st.storeId] : null;
     var Wcfg = weeviCfg(b), wb = Wcfg ? Wcfg.branches[baseKey(b.name)] : null;
     if (W && W.api && Wcfg && W.api.replace(/\/+$/, '') !== Wcfg.api.replace(/\/+$/, '')) W = null;   // Weevi tab is on another brand
@@ -2104,16 +2107,6 @@
   }
   // "Both": prepare Weevi and Toters together (Weevi first, Toters last so its tab is in front)
   var withWeeviNext = false;
-  function bothButton(tb, wb, mode, what) {
-    if (!tb || !wb) return null;
-    var x = btn('bxv-toters bxv-both bxv-both-' + mode, 'Both ↗',
-      (mode === 'off' ? 'Turn ' : 'Turn back on ') + what + ' in Toters AND Weevi: both tabs are prepared, you confirm each.');
-    x.addEventListener('click', function () {
-      wb.click();
-      setTimeout(function () { withWeeviNext = true; tb.click(); }, 700);
-    });
-    return x;
-  }
   // Which buttons still have work: both, or only the side that is left
   function sidesToRun(tb, wb, missing) {
     var run = [];
@@ -3061,6 +3054,12 @@
             saveReset();
           } else if (q.type === 'zones-ok' && q.k) {          // 4.40.8: "Fixed it" in Health: the manager corrected the zones in Weevi
             var zf = {}; zf[String(q.k)] = now; chrome.storage.local.set({ 'bxv-zones-fixed': zf }); n = 1;
+          } else if (q.type === 'normals-reset' && q.k && W && W.api && String(q.k).indexOf(String(W.api).replace(/\/+$/, '') + '|') === 0) {
+            // 4.62.0 "Relearn" in Health: the zone normal times of this branch are forgotten and worked out again
+            (function (zk) { chrome.storage.local.get(['bxv-t-normals', 'bxv-t-last'], function (x) {
+              var N = (x && x['bxv-t-normals']) || {}, L2 = (x && x['bxv-t-last']) || {}; delete N[zk]; delete L2[zk];
+              chrome.storage.local.set({ 'bxv-t-normals': N, 'bxv-t-last': L2 });
+            }); })(String(q.k)); n = 1;
           } else if (q.type === 'resume') {
             Object.keys(SPAN_RESET).forEach(function (k) { if (W && W.api && k.indexOf(String(W.api).replace(/\/+$/, '') + '|') === 0) { delete SPAN_RESET[k]; n++; } });
             saveReset();
@@ -3745,7 +3744,7 @@
   function healthTick() {
     if (!extOk || (TEST_PAGE && !TEST_AUTO)) return;
     var page = PAGE_BRAND || 'rd', W = weeviFor(page), wb = W && (W.brand || page.toUpperCase());
-    chrome.storage.local.get(['bxv-log-weevi', 'bxv-log-toters', 'bxv-log-background', 'bxv-span-report', 'bxv-req-log', 'bxv-span-zones', verifyKey()].concat(BRIEFING_LOG_KEYS), function (r) {
+    chrome.storage.local.get(['bxv-log-weevi', 'bxv-log-toters', 'bxv-log-background', 'bxv-span-report', 'bxv-req-log', 'bxv-span-zones', 'bxv-t-state', verifyKey()].concat(BRIEFING_LOG_KEYS), function (r) {
       if (chrome.runtime.lastError) return;
       r = r || {};
       // 4.42.8: every briefing page writes its own step log now (they used to overwrite each other's lines): read them all
@@ -3814,6 +3813,10 @@
         zones: (function () { var Z = r['bxv-span-zones'] || {}, out = [], api = W && W.api ? String(W.api).replace(/\/+$/, '') + '|' : null;
           Object.keys(Z).forEach(function (zk) { var e = Z[zk]; if (e && Number(e.off) && (!api || zk.indexOf(api) === 0)) out.push({ k: zk, branch: e.name, off: Number(e.off), zones: e.net, busy: e.busy, at: e.offAt || e.at }); });
           return out; })() };
+      // 4.62.0: what Weevi has now for each branch of this brand (timing.js), for the Health panel's "Weevi now"
+      h.timing = (function () { var T = r['bxv-t-state'] || {}, api = W && W.api ? String(W.api).replace(/\/+$/, '') + '|' : null, out = [];
+        Object.keys(T).forEach(function (tk) { var e = T[tk]; if (e && (!api || tk.indexOf(api) === 0) && now - Number(e.at) < 6 * 3600000) { var o = { k: tk }; Object.keys(e).forEach(function (f) { o[f] = e[f]; }); out.push(o); } });
+        return out.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).slice(0, 40); })();
       try { dayTick(r); } catch (e) { LOG('error', { where: 'day-tick', msg: String(e && e.message || e) }); }
       h.days = dayList.slice(-8).map(function (d) {            // night reports for every PC (weekly report), kept small:
         var o = {}; Object.keys(d || {}).forEach(function (k) { o[k] = d[k]; });   // the full ones stay on the auto PC
@@ -3835,6 +3838,32 @@
       if (a === 'local' && c['bxv-span-force'] && c['bxv-span-force'].newValue && TEST_PAGE) spanTick([PAGE_BRAND || 'rd']);
     });
   } catch (e) {}
+  /* 4.62.0: this page follows another brand's times (e.g. BT Hazmieh follows RD BDC1). If that brand's times stop
+     coming (its PC off, page closed, sync stopped), say so: otherwise the linked times would just quietly vanish. */
+  (function leadBanner() {
+    var bar = null, t0 = Date.now(), seen = {};
+    function leads() {
+      var page = PAGE_BRAND || 'rd', out = [];
+      (spanFollow() || []).forEach(function (r) {
+        if (r && r.from && r.from.brand && r.from.brand !== page && Array.isArray(r.to) && r.to.some(function (t) { return t && t.brand === page; }) && out.indexOf(r.from.brand) < 0) out.push(r.from.brand);
+      });
+      return out;
+    }
+    function tick() {
+      var msg = '';
+      if (!readError && PAGE_KEY !== 'btb') leads().forEach(function (lb) {
+        var T = leadTimes(lb), at = T ? Number(T.at) : 0;
+        if (at) seen[lb] = Math.max(seen[lb] || 0, at);
+        var last = seen[lb] || 0, quiet = Date.now() - (last || t0);
+        var syncing = REMOTE && REMOTE.pcs && Object.keys(REMOTE.pcs).length;
+        if (last ? quiet > 10 * 60000 : syncing && Date.now() - t0 > 10 * 60000) msg = '⚠ ' + lb.toUpperCase() + ' delivery times not received ' + (last ? 'for ' + Math.round(quiet / 60000) + ' min' : 'yet') + ': linked times on this page are paused. Check the ' + lb.toUpperCase() + ' PC (briefing page open, sync on).';
+      });
+      if (msg && !bar) { bar = el('div', 'bxv-leadbar'); bar.setAttribute('role', 'status'); app.insertBefore(bar, body); }
+      if (bar) { bar.hidden = !msg; if (msg) bar.textContent = msg; }
+    }
+    setTimeout(function () { try { tick(); } catch (e) {} }, 12000);
+    setInterval(function () { try { tick(); } catch (e) {} }, 30000);
+  })();
   (function safeBanner() {
     var bar = null;
     function paint(on) {

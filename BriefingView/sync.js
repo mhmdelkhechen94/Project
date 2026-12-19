@@ -327,7 +327,7 @@
     if (!hub || !rdAuto()) return Promise.resolve();
     if (hubBusy) { hubAgain = true; return Promise.resolve(); }
     hubBusy = true;
-    var want, mine, data, wrote = [];
+    var want, mine, wrote = [];
     return new Promise(function (res) { chrome.storage.local.get([HUB_WANT, HUB_MINE], res); }).then(function (r) {
       want = r && r[HUB_WANT]; mine = (r && r[HUB_MINE]) || {};
       if (!want || !want.want || Date.now() - want.at > 3 * 60000) {
@@ -337,7 +337,6 @@
       return readHub();
     }).then(function (d) {
       if (!d) return;
-      data = d;
       var now = Date.now(), changed = false;
       Object.keys(want.want).forEach(function (name) {
         var k = 'RD:' + name, m = Number(want.want[name]) || 0, e = d.state[k], my = mine[k];
@@ -695,7 +694,6 @@
   function clock(t) { var d = new Date(t), h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' AM' : ' PM'); }
   function vnum(v) { return String(v || '0').split('.').map(function (x) { return ('000' + (parseInt(x, 10) || 0)).slice(-4); }).join('.'); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function line(label, value, cls) { var d = el('div', 'hl'); d.appendChild(el('span', null, label)); d.appendChild(el('span', cls || null, value)); return d; }
   function ask(type) {
     return new Promise(function (res) { try { chrome.runtime.sendMessage({ type: type }, function (r) { void chrome.runtime.lastError; res(r || null); }); } catch (e) { res(null); } });
   }
@@ -772,9 +770,54 @@
       prob('err', z.branch + ': Weevi zones ' + (z.off > 0 ? '+' : '') + z.off + ' min off.', 'Type ' + (z.off > 0 ? '-' : '+') + Math.abs(z.off) + ' in "Add/Remove time for all related zones" (Busy unchanged), Save, then "Fixed it".', z);
       probs[probs.length - 1].zone = z;
     });
+    // 4.62.0: what Weevi has now (timing.js on the auto PC)
+    (Array.isArray(h.timing) ? h.timing : []).forEach(function (t) {
+      if (t.status === 'fail') prob('err', t.name + ': delivery time not set yet (' + t.why + ').', 'It is tried again by itself. If it stays, set it by hand in Weevi.');
+      if (t.held && t.held.length) prob('warn', t.name + ': Weevi refused zone' + (t.held.length > 1 ? 's' : '') + ' ' + t.held.join(', ') + ' (left alone 6 h).', 'Type ' + (t.held.length > 1 ? 'them' : 'it') + ' in Weevi by hand: normal time' + (t.extra ? ' + ' + t.extra + ' min' : '') + '.');
+    });
     (h.config || []).slice(0, 4).forEach(function (c) { prob('warn', 'Setup: ' + c, 'Fix it in the links editor, then Save.'); });
     if (h.reset && h.reset.length) chip('Normal by button: ' + h.reset.length, 'warn');
     return { a: a, h: h, chips: chips, probs: probs };
+  }
+  /* 4.62.0 "Weevi now": per branch, the time wanted against what Weevi shows, and each zone's normal time
+     with a "Relearn" button (the auto PC forgets that branch's normals and works them out again) */
+  function weeviBox(h, br) {
+    var T = Array.isArray(h && h.timing) ? h.timing : [], det = el('details', 'more wnow');
+    var bad = T.filter(function (t) { return t.status === 'fail' || (t.held && t.held.length) || t.off; }).length;
+    det.appendChild(el('summary', null, 'Weevi now · ' + (T.length ? T.length + ' branch' + (T.length > 1 ? 'es' : '') + (bad ? ' · ' + bad + ' not right' : ' · all right') : 'nothing checked yet')));
+    if (!T.length) { det.appendChild(el('div', 'hl', 'Shows after the next delivery-time check (every 10 min).')); return det; }
+    var tb = el('table', 'nt'), hd = el('tr');
+    ['Branch', 'Wanted', 'Busy in Weevi', 'Zones right', 'State', 'Checked'].forEach(function (x) { hd.appendChild(el('th', null, x)); });
+    tb.appendChild(hd);
+    T.forEach(function (t) {
+      var tr = el('tr'), zr = t.zones != null ? (t.zones - (t.off || 0)) + ' / ' + t.zones : '–';
+      var stt = t.status === 'ok' ? '✓ right' : t.status === 'slow' ? '… Weevi slow' : t.status === 'fail' ? '✗ ' + String(t.why || '').slice(0, 60) : '…';
+      tr.appendChild(el('td', null, t.name));
+      tr.appendChild(el('td', 'n', t.target != null ? t.target + ' min' + (t.extra ? ' (+' + t.extra + ')' : '') : '–'));
+      tr.appendChild(el('td', 'n', t.busyNow ? '+' + t.busyNow : 'off'));
+      tr.appendChild(el('td', 'n' + (t.off ? ' warn' : ''), zr + (t.held && t.held.length ? ' · ' + t.held.length + ' refused' : '')));
+      tr.appendChild(el('td', t.status === 'fail' ? 'err' : null, stt));
+      tr.appendChild(el('td', 'n', ago(t.at)));
+      tb.appendChild(tr);
+    });
+    det.appendChild(tb);
+    var nd = el('details', 'more'); nd.appendChild(el('summary', null, 'Normal zone times (learned when the branch is at its normal time)'));
+    T.forEach(function (t) {
+      if (!Array.isArray(t.norm) || !t.norm.length) return;
+      var row = el('div', 'nrow'), hdr = el('div', 'nhead');
+      hdr.appendChild(el('b', null, t.name + (t.city ? ' · default city ' + t.city : '')));
+      var rb = el('button', 'zbtn', 'Relearn'); rb.type = 'button';
+      rb.title = 'Forget these normal times; the auto PC works them out again from Weevi';
+      rb.addEventListener('click', function () {
+        if (!window.confirm('Relearn the normal zone times of ' + t.name + '?\nUse this only if the numbers below look wrong.')) return;
+        rb.disabled = true; rb.textContent = 'Sent…'; send('normals-reset', 'Relearn normals: ' + t.name, { brand: br, k: t.k }); setTimeout(refresh, 20000);
+      });
+      hdr.appendChild(rb); row.appendChild(hdr);
+      row.appendChild(el('div', 'nlist', t.norm.map(function (z) { return z[0] + ' ' + (z[1] != null ? z[1] : '?') + (z[2] !== z[1] ? ' (now ' + z[2] + ')' : ''); }).join(' · ')));
+      nd.appendChild(row);
+    });
+    det.appendChild(nd);
+    return det;
   }
   function nightBox(h, br) {
     var days = Array.isArray(h && h.days) ? h.days : [], r = days[days.length - 1];
@@ -806,7 +849,6 @@
     box.appendChild(det);
     return box;
   }
-  var lastStates = null;
   function render(st) {
     var box = $('hbrands'); box.textContent = '';
     var newest = st.pcs.reduce(function (m, p) { return vnum(p.v) > vnum(m) ? p.v : m; }, myV);
@@ -835,10 +877,10 @@
         });
         c.appendChild(ul);
       }
+      if (S.a && S.h && Date.now() - S.h.at < 5 * 60000) c.appendChild(weeviBox(S.h, br));
       if (S.a) c.appendChild(nightBox(S.h, br));
       box.appendChild(c);
     });
-    lastStates = states;
     $('hsum').className = 'pill ' + (totalProbs ? 'bad' : 'on');
     $('hsum').textContent = totalProbs ? totalProbs + ' to check' : 'Everything OK';
     // PCs: only the ones that need something, the rest counted
@@ -915,6 +957,10 @@
         if (it.stillOn || it.stillOff) add('amber', B + ': ' + (it.stillOn ? it.stillOn + ' item(s) still ON that are 86' : '') + (it.stillOn && it.stillOff ? ', ' : '') + (it.stillOff ? it.stillOff + ' back in stock still OFF' : '') + ' (checked ' + ago(it.at) + ').' + (it.ex && it.ex.length ? ' e.g. ' + it.ex.slice(0, 3).join('; ') : ''),
           'The auto-fix tries them by itself. If they are still listed in 10 minutes, do them by hand.');
       }
+      (Array.isArray(h.timing) ? h.timing : []).forEach(function (t) {
+        if (t.status === 'fail') add('red', B + ': ' + t.name + ' delivery time not set yet (' + t.why + ').', 'It is tried again by itself. If it stays, set it by hand in Weevi.');
+        if (t.held && t.held.length) add('amber', B + ': ' + t.name + ' - Weevi refused zone(s) ' + t.held.join(', ') + '.', 'Type them in Weevi by hand (normal time' + (t.extra ? ' + ' + t.extra + ' min' : '') + '). The extension leaves them alone for 6 h.');
+      });
       (h.config || []).forEach(function (c) { add('amber', B + ' setup: ' + c, 'Fix it in the links editor, then Save.'); });
       (Array.isArray(h.zones) ? h.zones : []).forEach(function (z) {
         add('red', B + ': ' + z.branch + ' Weevi zones ' + (z.off > 0 ? '+' : '') + z.off + ' min off (zones ' + (z.zones >= 0 ? '+' : '') + z.zones + ', Busy ' + (z.busy || 'off') + ').',

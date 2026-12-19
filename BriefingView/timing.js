@@ -23,7 +23,7 @@
   'use strict';
   if (window.__bxTiming) return;
 
-  var NORMALS = 'bxv-t-normals', LAST = 'bxv-t-last', BADZ = 'bxv-t-badzones', SPAN_JOBS = 'bxv-span-jobs';
+  var NORMALS = 'bxv-t-normals', LAST = 'bxv-t-last', BADZ = 'bxv-t-badzones', SPAN_JOBS = 'bxv-span-jobs', STATE = 'bxv-t-state';
   var LOOK_MS = 2 * 60000, RESEND_MS = 3 * 60000, SLOW_TELL_MS = 10 * 60000, QUIET_MS = 10 * 60000, BAD_MS = 6 * 3600000, PAR = 4;
   var next = {}, told = {}, started = {};
 
@@ -36,7 +36,18 @@
   }
   function later(k, job, ms) { next[k] = { at: job.at, t: Date.now() + ms }; }
   function due(k, job) { var n = next[k]; return !n || n.at !== job.at || Date.now() >= n.t; }
+  /* 4.62.0: what Weevi has now, per branch, for the Health panel (briefing.js healthTick sends it to every PC) */
+  async function setState(k, job, o) {
+    try {
+      var all = await store(STATE), now = Date.now(), cur = all[k] || {};
+      Object.keys(all).forEach(function (x) { if (!all[x] || now - Number(all[x].at) > 2 * 86400000) delete all[x]; });
+      Object.keys(o).forEach(function (f) { cur[f] = o[f]; });
+      cur.name = job.branchName; cur.brand = String(job.brand || ''); cur.at = now;
+      all[k] = cur; await put(STATE, all);
+    } catch (e) {}
+  }
   async function finish(k, job, kind, text) {
+    await setState(k, job, { status: 'ok', why: String(text || '').slice(0, 140), off: kind === 'fail' ? null : 0 });
     var b = W(), r = await b.sget([SPAN_JOBS]), jobs = r[SPAN_JOBS] || {};
     if (jobs[k] && jobs[k].at === job.at) { delete jobs[k]; var o = {}; o[SPAN_JOBS] = jobs; await b.sset(o); }
     delete next[k];
@@ -53,6 +64,7 @@
       log(wait ? 'time-wait' : 'span-fail', { branch: job.branchName, brand: String(job.brand || ''), want: job.want, why: why, next: Math.round((ms || LOOK_MS) / 60000) + ' min' });
       if (!wait) await W().spanReport(job, 'fail', why);
     }
+    await setState(k, job, { status: /^saved, /.test(why) ? 'slow' : 'fail', why: String(why).slice(0, 160) });
     if (alert) tell(job, alert, 'Delivery time ' + why + '. It is tried again by itself; if it is urgent, check Weevi.', true);
   }
   notYet.said = {};
@@ -204,6 +216,9 @@
     var busyOk = extra > 0 ? sv.busy === extra : !sv.busy, spanOk = sv.span === normal;
     var say = (extra ? 'Busy ' + extra + ' min' : 'normal') + ', ' + plan.length + ' zones';
 
+    var held = sv.zones.filter(function (z) { return bad[String(z.id)]; }).map(function (z) { return z.title; });
+    await setState(k, job, { target: target, normal: normal, extra: extra, busyNow: sv.busy, city: city[0], zones: plan.length, off: todo.length, held: held.slice(0, 8), unknown: unknown.slice(0, 5),
+      norm: sv.zones.slice(0, 40).map(function (z) { var n = Number(nm.spans[z.id]); return [z.title, n > 0 ? n : null, z.span]; }) });
     var lastAll = await store(LAST), last = lastAll[k];
     if (!todo.length && busyOk && spanOk) {
       if (last && !last.done) { last.done = true; last.at = Date.now(); lastAll[k] = last; await put(LAST, lastAll); }
@@ -263,6 +278,7 @@
       var bz2 = await badZones();
       var off = plan.filter(function (p) { if (bz2[String(p.id)]) return false; var z = s2.zones.filter(function (x) { return x.id === p.id; })[0]; return !z || z.span !== p.want; });
       var bOk = (extra > 0 ? s2.busy === extra : !s2.busy) && s2.span === normal;
+      await setState(k, job, { off: off.length, busyNow: s2.busy, held: Object.keys(bz2).length ? s2.zones.filter(function (z) { return bz2[String(z.id)]; }).map(function (z) { return z.title; }).slice(0, 8) : [] });
       if (!off.length && bOk) {
         lastAll = await store(LAST); lastAll[k] = { at: Date.now(), sig: sig, done: true, first: lastAll[k] ? lastAll[k].first : t0 }; await put(LAST, lastAll);
         b.showSpan('✓ Weevi · ' + job.branchName + ': ' + say + ' exact.');
