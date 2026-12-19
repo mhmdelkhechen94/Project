@@ -1,5 +1,5 @@
 /* Delivery-time simulator (developer tool, not part of the extension; Chrome never loads it).
-   Runs the REAL weevi.js against a fake Weevi with a virtual clock, so hours of slow-Weevi behaviour take seconds:
+   Runs the REAL weevi.js + timing.js against a fake Weevi with a virtual clock, so hours of slow-Weevi behaviour take seconds:
      - every save Weevi accepts is applied LATE (a delay chosen per scenario), or lost,
      - "Add/Remove time for all related zones" ADDS to every zone of the branch when it lands (like Weevi),
      - an exact zone save SETS that zone when it lands.
@@ -12,6 +12,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'BriefingView', 'weevi.js'), 'utf8');
+const SRC_T = fs.readFileSync(path.join(__dirname, '..', 'BriefingView', 'timing.js'), 'utf8');
 
 function runScenario(sc, verbose) {
   return new Promise(function (finish) {
@@ -24,7 +25,7 @@ function runScenario(sc, verbose) {
     class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }
 
     /* ---------- fake Weevi server ---------- */
-    const B = sc.branch, zones = {};
+    const B = sc.branch, zones = {}; let deltaSaves = 0;
     let branch = { id: B.id, title: B.title, isRush: !!sc.start.busy, rushDeliverySpan: sc.start.busy || 0, deliverySpan: B.normal, isBusy: false, imgSrc: '[]', BranchPositions: [{ id: 1, lat: 33.1, lng: 35.1 }], phone: '01', countryId: 1 };
     B.zones.forEach(function (z, i) { zones[z.id] = { id: z.id, branchId: B.id, title: z.title, deliverySpan: z.normal + (sc.start.shift || 0) + (z.handOff || 0), imgSrc: null, BranchPositions: [{ id: 100 + i, lat: 33 + i, lng: 35 + i }], countryId: 1 }; });
     const queue = [], seen = [];   // queue: writes Weevi accepted but has not applied yet
@@ -46,6 +47,7 @@ function runScenario(sc, verbose) {
       const id = Number(body.id);
       if (zones[id] && (sc.refuseZones || (sc.refuseZoneIds || []).indexOf(id) >= 0)) return { status: 400, body: '{"message":"refused (simulated)"}' };
       if (id === B.id) {
+        if (Number(body.deliverySpanChanges)) deltaSaves++;
         const snap = { isRush: !!body.isRush, rush: Number(body.rushDeliverySpan) || 0, span: Number(body.deliverySpan), ch: Number(body.deliverySpanChanges) || 0 };
         accept(function () {
           branch.isRush = snap.isRush; branch.rushDeliverySpan = snap.rush; branch.deliverySpan = snap.span;
@@ -119,6 +121,7 @@ function runScenario(sc, verbose) {
     Object.keys(sc.storage || {}).forEach((k) => { store[k] = clone(sc.storage[k]); });
     vm.createContext(ctx);
     vm.runInContext(SRC, ctx, { filename: 'weevi.js' });
+    vm.runInContext(SRC_T, ctx, { filename: 'timing.js' });
 
     /* ---------- briefing.js stand-in: jobs, rechecks, the 10-min self-check ---------- */
     const API = 'https://api.weevi.com', K = API + '|' + B.id;
@@ -137,6 +140,7 @@ function runScenario(sc, verbose) {
       }
     }
     addTimer(briefingTick, 10000, true);
+    (sc.handEdits || []).forEach((h) => addTimer(() => { land(); zones[h.zone].deliverySpan = h.span; }, h.at * 60000));   // a manager types a zone time in Weevi
 
     /* ---------- run ---------- */
     const END = T0 + sc.minutes * 60000;
@@ -151,7 +155,7 @@ function runScenario(sc, verbose) {
         for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));   // let the extension's promises run
       }
       now = END + 3 * 3600000; land();                           // late saves still in Weevi's queue land in the end
-      finish({ seen, logs, zones, branch, at, store });
+      finish({ seen, logs, zones, branch, at, store, deltaSaves });
     })();
   });
 }
@@ -178,6 +182,8 @@ const SCEN = [
     storage: { 'bxv-exact-off': { at: Date.UTC(2026, 11, 19, 16, 25), branch: 'DD Achrafieh' },
       'bxv-zone-normals': { 'https://api.weevi.com|591': { at: Date.UTC(2026, 11, 19, 16, 19), spans: { 5001: 40, 5002: 45, 5003: 40, 5004: 50 } } } },
     timeline: [{ at: 0, want: 'normal' }, { at: 30, want: 55 }, { at: 70, want: 'normal' }], minutes: 110, allowLowUntil: 6 },
+  { name: 'A manager changes Mar Mikhael 50 → 60 in Weevi at normal time: kept, and the next raise starts from 60', exact: true, branch: DD, start: {}, lag: 1,
+    handEdits: [{ at: 20, zone: 5004, span: 60, normal: 60 }], timeline: [{ at: 0, want: 'normal' }, { at: 50, want: 55 }, { at: 90, want: 'normal' }], minutes: 130 },
   { name: 'Editor switch "exact zone times" OFF (old setting): still exact, Weevi very slow (35 min late)', exact: false, branch: DD, start: {}, lag: 35, timeline: UPDOWN, minutes: 320 }
 ];
 
@@ -192,18 +198,21 @@ const SCEN = [
     const finalWant = (function () { const w = sc.timeline[sc.timeline.length - 1].want; return w === 'normal' ? 0 : Math.max(w, B.normal) - B.normal; })();
     const bad = [];
     r.seen.forEach((s) => s.z.forEach((z) => {
-      const n = B.zones.filter((x) => String(x.id) === z.id)[0].normal;
+      let n = B.zones.filter((x) => String(x.id) === z.id)[0].normal;
+      (sc.handEdits || []).forEach((h) => { if (String(h.zone) === z.id && s.t >= h.at) n = h.normal; });
       if ((sc.frozen || []).indexOf(Number(z.id)) >= 0) { if (z.s !== n) bad.push('min ' + s.t.toFixed(1) + ': refused zone ' + z.id + ' changed to ' + z.s); return; }
       if ((sc.endFrozen || []).indexOf(Number(z.id)) >= 0) return;   // put back: checked at the end
       if (sc.allowLowUntil && s.t < sc.allowLowUntil) return;   // the starting damage, being repaired
       if (z.s < n || z.s > n + maxRaise + (sc.allowExtra || 0)) bad.push('min ' + s.t.toFixed(1) + ': zone ' + z.id + ' = ' + z.s + ' (allowed ' + n + '..' + (n + maxRaise) + ')');
     }));
-    const endOk = B.zones.every((z) => r.zones[z.id].deliverySpan === z.normal + (sc.expectNoZoneChange || (sc.frozen || []).concat(sc.endFrozen || []).indexOf(z.id) >= 0 ? 0 : finalWant) && r.zones[z.id].phone !== "changed by Weevi") && (sc.expectNoZoneChange || (finalWant ? r.branch.isRush && r.branch.rushDeliverySpan === finalWant : !r.branch.isRush));
+    const endN = (z) => { let n = z.normal; (sc.handEdits || []).forEach((h) => { if (h.zone === z.id) n = h.normal; }); return n; };
+    const endOk = B.zones.every((z) => r.zones[z.id].deliverySpan === endN(z) + (sc.expectNoZoneChange || (sc.frozen || []).concat(sc.endFrozen || []).indexOf(z.id) >= 0 ? 0 : finalWant) && r.zones[z.id].phone !== "changed by Weevi") && (sc.expectNoZoneChange || (finalWant ? r.branch.isRush && r.branch.rushDeliverySpan === finalWant : !r.branch.isRush));
     // an excursion caused by an old save landing late must be corrected within maxBadMin minutes
     let longest = 0;
     if (sc.maxBadMin) { let from = null; r.seen.forEach((s) => { const off = s.z.some((z) => z.s !== B.zones.filter((x) => String(x.id) === z.id)[0].normal); if (off && from == null) from = s.t; if (!off && from != null) { longest = Math.max(longest, s.t - from); from = null; } }); if (from != null) longest = Infinity; if (longest > sc.maxBadMin) bad.push('wrong for ' + longest.toFixed(1) + ' min (max ' + sc.maxBadMin + ')'); }
     const lastX = (r.store['bxv-exact-last'] || {})['https://api.weevi.com|' + B.id];
     if (sc.exact && !sc.refuseZones && !sc.zoneSideEffect && lastX && !lastX.ok) bad.push('last exact save never marked proven (learning would stay blocked)');
+    if (r.deltaSaves) bad.push(r.deltaSaves + ' "add/remove minutes" saves (must be 0)');
     const ok = !bad.length && endOk;
     if (!ok && !sc.informative) failed++;
     console.log('\n' + (ok ? 'PASS' : sc.informative ? 'RUNS AWAY (expected, old way)' : 'FAIL') + '  #' + (i + 1) + ' ' + sc.name);

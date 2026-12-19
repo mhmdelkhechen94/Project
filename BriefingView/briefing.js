@@ -1985,12 +1985,6 @@
     if (PAGE_BRAND) return PAGE_BRAND;
     var n = key(b.name || b); return /^dd\b/.test(n) ? 'dd' : /^bt\b/.test(n) ? 'bt' : 'rd';
   }
-  // 4.46.0: "Weevi fast delivery time" switch of a brand (Toters Links Editor, Fast mode row)
-  function fastSpan(page) { var o = page === 'rd' ? TL : (TL.brands && TL.brands[page]) || null; return !!(o && o.auto && o.auto.weeviSpanDirect === true); }
-  // 4.50.0 exact zone times: every city zone is SET to its own time (never "add / remove minutes")
-  // 4.51.0: ON unless the switch was turned OFF in the links editor (the old "add / remove minutes" way runs away
-  // when Weevi is slow or a save lands twice: exact values never do)
-  function exactSpan(page) { var o = page === 'rd' ? TL : (TL.brands && TL.brands[page]) || null; return !!o && !(o.auto && o.auto.weeviZonesExact === false); }
   function linksFor(b) {
     var br = brandOf(b);
     if (br === 'rd') return TL;
@@ -2575,7 +2569,7 @@
       seen[x.branchId] = 1;
       var k = api + '|' + x.branchId;
       jobs[k] = { api: W.api, brand: W.brand || page.toUpperCase(), branchId: x.branchId, branchName: x.branchName || x.branch || bk,
-        normal: n, own: null, plus: 0, why: '', want: 'normal', at: now, reset: true, fast: fastSpan(page), exact: exactSpan(page) };
+        normal: n, own: null, plus: 0, why: '', want: 'normal', at: now, reset: true };
       sent[k] = 'n+0@' + n + '#busy3';
     });
     if (!Object.keys(jobs).length) return;
@@ -3123,11 +3117,11 @@
       }
       if (resetOn(k)) {                                    // "Return to normal" pressed: normal until something new is posted
         ready.push({ k: k, sig: 'R|' + sig, job: { api: W.api, brand: W.brand || page.toUpperCase(), branchId: x.branchId, branchName: bName, normal: fixedNormal(page, bk), zone: fixedZone(page, bk),
-          own: null, plus: 0, why: 'reset', want: 'normal', fast: fastSpan(page), exact: exactSpan(page) } });
+          own: null, plus: 0, why: 'reset', want: 'normal' } });
         return;
       }
       ready.push({ k: k, sig: sig, job: { api: W.api, brand: W.brand || page.toUpperCase(), branchId: x.branchId, branchName: bName, normal: fixedNormal(page, bk), zone: fixedZone(page, bk),
-        own: own === 'normal' ? null : own, plus: fp.plus, why: fp.why, want: own === 'normal' && !fp.plus ? 'normal' : sig, fast: fastSpan(page), exact: exactSpan(page) } });
+        own: own === 'normal' ? null : own, plus: fp.plus, why: fp.why, want: own === 'normal' && !fp.plus ? 'normal' : sig } });
     });
     try {
       chrome.storage.local.get([SPAN_SENT, SPAN_JOBS, 'bxv-span-normal', 'bxv-span-recheck', verifyKey()], function (r) {

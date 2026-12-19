@@ -1215,8 +1215,6 @@ input[type=search]:hover, input[type=text]:hover, select:hover { border-color: #
     { g: 'Fast mode (new)', h: 'done in about 1 second with Toters / Weevi\'s own request, no windows. Anything not proven is done the normal way' },
     { k: 'totersDirect', t: 'Toters fast mode', d: 'Items and modifiers, turning OFF and ON (ON also sets stock 1, like pressing Available)' },
     { k: 'weeviDirect', t: 'Weevi fast mode', d: 'Items and options, turning OFF and ON (the 00:10 night job stays the normal way)', weevi: true },
-    { k: 'weeviZonesExact', t: 'Weevi exact zone times', d: 'Each city zone is SET to its exact time (normal + Busy), never "add / remove minutes": a slow Weevi can make it late, never wrong. Every zone is checked after its save: anything else changed = put back and this switch stops on that PC', weevi: true },
-    { k: 'weeviSpanDirect', t: 'Weevi fast delivery time', d: 'Busy / zones saved directly. Every other branch setting is checked after: if anything else changed it is put back and this switch stops on that PC', weevi: true },
     { g: 'Fully automatic', h: 'no clicks at all, on the chosen PC' },
     { k: 'autoRun', t: 'Turn OFF / ON by itself', d: 'When a branch writes 86 or back in stock, and when the Toters / Weevi check finds one OFF with no 86 or still ON after one', big: true,
       get: function (o) { return o.autoRun === true; }, set: function (o, v) { o.autoRun = v; } }

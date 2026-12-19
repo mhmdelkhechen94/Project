@@ -285,7 +285,7 @@
       case 'spanOpen': case 'spanSave': return !IDRX.test(String(p.id));
       case 'spanSet': return !IDRX.test(String(p.id)) || !intIn(p.d, 0, 9) || !intIn(p.h, 0, 99) || !intIn(p.m, 0, 999);
       case 'busySet': return !IDRX.test(String(p.id)) || [true, false, null, undefined, 0, 1].indexOf(p.busy) < 0 || !intIn(p.bd, 0, 9) || !intIn(p.bh, 0, 99) || !intIn(p.bm, 0, 999) ||
-        !(p.changes === '' || p.changes === undefined || p.changes === null || (/^[-+]?\d{1,3}$/.test(String(p.changes)) && Math.abs(Number(p.changes)) <= 240));
+        !(p.changes === '' || p.changes === undefined || p.changes === null);   // 4.60.0: "Add/Remove time for all related zones" is NEVER typed (it ran away when Weevi was slow)
       default: return true;
     }
   }

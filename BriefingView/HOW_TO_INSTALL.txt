@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.52.0 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.60.0 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
 THIS ZIP (4.48.0, Dec 16 2026)
@@ -309,3 +309,20 @@ IF SOMETHING IS WRONG
 - Weevi rewriting a zone's public name is no longer seen as a problem, and a zone's picture is no longer removed.
 - Zones pushed to 0 by the old way are set back to their exact time too.
 - The links editor switch "Weevi exact zone times" no longer matters (always exact).
+
+4.60.0 (Dec 20 2026) - DELIVERY TIMES REWRITTEN FROM SCRATCH (timing.js)
+- The old timing code (about 900 lines, 20+ patches) is deleted. The new engine is one small file: timing.js.
+- One rule: every value is SET, nothing is ever added. Each look reads Weevi, works out what each city zone
+  should be (its normal time + the briefing's extra minutes), sets only what differs, and reads Weevi again.
+  Not all there yet = looked at again in 2 min and sent again after 3 min. That is safe because the values are exact.
+- A zone's normal time = what Weevi shows for that zone when the branch's DEFAULT CITY (links editor) is at its
+  default time and Busy is off. It is taken at such a quiet moment, never during a change. A manager's change in
+  Weevi at normal time is kept. The first time, it is worked out from the default city.
+- Busy and the branch delivery time are set through Weevi's own Location Settings form. "Add/Remove time for all
+  related zones" can no longer be typed at all (the page helper refuses it).
+- A zone Weevi refuses, or whose save changes anything else, is put back and left alone for 6 h, with an alert
+  giving the time to type by hand. Every other zone is still set.
+- The memory of the old engines is removed once at the first start (no old "zones off" warnings, no old flags).
+- Links editor: the switches "Weevi exact zone times" and "Weevi fast delivery time" are removed (they do nothing now).
+- Install: put the new BriefingView folder AND the new Toters_Links_Editor.html in place, then update every PC
+  (the auto PCs first). Check that each branch has its default city and time in the links editor.
