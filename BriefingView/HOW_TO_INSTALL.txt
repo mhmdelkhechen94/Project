@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.60.0 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.61.0 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
 THIS ZIP (4.48.0, Dec 16 2026)
@@ -326,3 +326,10 @@ IF SOMETHING IS WRONG
 - Links editor: the switches "Weevi exact zone times" and "Weevi fast delivery time" are removed (they do nothing now).
 - Install: put the new BriefingView folder AND the new Toters_Links_Editor.html in place, then update every PC
   (the auto PCs first). Check that each branch has its default city and time in the links editor.
+
+4.61.0 (Dec 20 2026) - LINKED TIME SHOWN ON THE DD / BT CARDS
+- When RD BDC1 (or any lead branch in "Linked times") raises its time, the linked DD / BT branches show it at once
+  on their card: their normal + the same minutes, with "via RD BDC1" and a LINKED pill.
+- If the linked branch posted nothing yet, a card is added for it so the agents see the time.
+- As soon as that branch posts its own time, its own time shows as usual. When the lead goes back to normal, the
+  linked time goes away. View only, with the same minutes the Weevi sync uses.

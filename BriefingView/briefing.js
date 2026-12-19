@@ -912,12 +912,14 @@
 
     try { fillPick(); } catch (e) {}
     // One branch chosen: show it whatever the other filters say
-    var list = ui.branch ? branches.filter(function (b) { return key(b.name) === ui.branch; }) : branches.filter(matches);
+    var shown = branches;
+    try { shown = branches.concat(linkedExtras()); } catch (e) {}
+    var list = ui.branch ? shown.filter(function (b) { return key(b.name) === ui.branch; }) : shown.filter(matches);
     if (ui.only86 && !ui.branch) list = list.filter(needsAction);
     grid.classList.toggle('bxv-grid-one', !!ui.branch);
     // Order: items 86 first — the branch with the NEWEST 86 on top — then "turn ON" waiting,
     // then time changed, then the rest (A-Z inside those groups, so they don't jump around)
-    function group(b) { return b.out.length ? 0 : pendingBack(b).length ? 1 : timeChangedNow(b) ? 2 : 3; }
+    function group(b) { return b.out.length ? 0 : pendingBack(b).length ? 1 : timeChangedNow(b) || linkedNow(b) ? 2 : 3; }
     function newest86(b) {
       var t = 0;
       b.out.forEach(function (o) { var d = o.date && o.date.getTime ? o.date.getTime() : 0; if (d > t) t = d; });
@@ -3238,7 +3240,49 @@
       (vn != null ? 'Normal: ' + vn + ' min' : 'Default: 30 min');
     return x;
   }
+  /* 4.61.0 LINKED TIME IN THE VIEW: when the lead branch (e.g. RD BDC1) raises its time, the linked DD / BT branches
+     show the raised time on their card at once (their normal + the same minutes, "via RD BDC1"), even when that
+     branch posted nothing (a card is added for it). As soon as the branch posts its own time, its own time shows
+     as usual. Same rules and minutes as the Weevi sync (Links editor "Linked times"). View only. */
+  function linkedNow(b) {
+    if (b.times.some(function (r) { return r.active && !r.replaced; })) return null;   // its own time is running: normal behaviour
+    var br = brandOf(b), bk = baseKey(b.name), fp = null;
+    try { fp = followPlus(br, bk); if (!(fp.plus > 0) && (BRANCH_ALIAS[br] || {})[bk]) fp = followPlus(br, BRANCH_ALIAS[br][bk]); } catch (e) { return null; }
+    if (!fp || !(fp.plus > 0)) return null;
+    var vn = viewNormal(b);
+    if (vn == null) { var a = (BRANCH_ALIAS[br] || {})[bk]; var n2 = a ? fixedNormal(br, a) : null; vn = n2; }
+    return vn == null ? null : { mins: vn + fp.plus, plus: fp.plus, why: fp.why, normal: vn };
+  }
+  function linkedBadge(b, lk) {
+    var x = el('span', 'bxv-head-time bxv-head-linked');
+    x.appendChild(el('span', 'bxv-head-m', lk.mins + ' MIN'));
+    x.appendChild(el('span', 'bxv-head-was', 'via ' + displayName(lk.why)));
+    x.title = 'Linked time: ' + displayName(lk.why) + ' is +' + lk.plus + ' min, so this branch is ' + lk.normal + ' + ' + lk.plus + ' = ' + lk.mins + ' min. ' +
+      'It stays until ' + displayName(lk.why) + ' goes back to normal, or until this branch posts its own time.';
+    return x;
+  }
+  // the linked branches of this page that are raised but have no card (nothing posted yet): a card for each
+  function linkedExtras() {
+    var page = PAGE_BRAND || 'rd', out = [], have = {};
+    if (PAGE_KEY === 'btb') return out;
+    branches.forEach(function (b) { if (brandOf(b) !== page) return; var bk = baseKey(b.name); have[bk] = 1; var a = (BRANCH_ALIAS[page] || {})[bk]; if (a) have[a] = 1; var id = weeviId(page, bk); if (id) have['#' + id] = 1; });
+    var seen = {};
+    spanFollow().forEach(function (r) {
+      (r && Array.isArray(r.to) ? r.to : []).forEach(function (t) {
+        if (!t || t.brand !== page) return;
+        var bk = key(t.branch), id = weeviId(page, bk), a = (BRANCH_ALIAS[page] || {})[bk];
+        if (have[bk] || (a && have[a]) || (id && have['#' + id]) || seen[id || bk]) return;
+        seen[id || bk] = 1;
+        var v = buildBranch(page.toUpperCase() + ' ' + t.branch, [], 9999);
+        v.linkedOnly = true;
+        if (linkedNow(v)) out.push(v);
+      });
+    });
+    return out;
+  }
   function timingBadge(b) {
+    var lk = linkedNow(b);
+    if (lk) return linkedBadge(b, lk);                   // the lead branch raised it and this branch has no time of its own now
     if (!b.times.length) return normalBadge(b, null);   // nothing posted: the branch's normal
     var cur = null;
     b.times.forEach(function (r) { if (r.active && !r.replaced) cur = r; });
@@ -3275,7 +3319,8 @@
 
   function card(b) {
     var has86 = b.out.length > 0, pend = pendingBack(b);
-    var quiet = !has86 && !pendingBack(b).length && !timeChangedNow(b) && !b.times.some(function (r) { return r.active; });
+    var lkNow = linkedNow(b);
+    var quiet = !has86 && !pendingBack(b).length && !timeChangedNow(b) && !b.times.some(function (r) { return r.active; }) && !lkNow;
     var c = el('section', 'bxv-card' + (has86 ? ' bxv-has86' : pend.length ? ' bxv-hasback' : '') + (quiet ? ' bxv-card-quiet' : ''));
     c.setAttribute('aria-label', b.name);
     c.style.setProperty('--bc', colorOf[b.name] || '#64748b');
@@ -3288,6 +3333,7 @@
     if (has86) pills.appendChild(el('span', 'bxv-pill bxv-pill-out', b.out.length + ' OUT OF STOCK'));
     if (pend.length) pills.appendChild(el('span', 'bxv-pill bxv-pill-back', pend.length + ' TO TURN ON'));
     if (tChg) pills.appendChild(el('span', 'bxv-pill bxv-pill-time', 'TIME CHANGED'));
+    if (lkNow) pills.appendChild(el('span', 'bxv-pill bxv-pill-time', 'LINKED +' + lkNow.plus + ' · ' + displayName(lkNow.why)));
     if (!has86 && !pend.length && !tChg) pills.appendChild(el('span', 'bxv-pill bxv-pill-ok', 'ALL AVAILABLE'));
     if (b.latest) pills.appendChild(el('span', 'bxv-upd', ago(b.latest)));
     who.appendChild(pills);
@@ -3590,6 +3636,15 @@
   setTimeout(function () { try { autoTick(); } catch (e) {} setInterval(function () { try { autoTick(); } catch (e) {} }, 15000); }, 4000 + Math.random() * 4000);
   setInterval(function () { try { nightlyTick(); } catch (e) {} }, 30000);
   setInterval(function () { try { spanTick(); } catch (e) {} }, 10000);
+  // 4.61.0: a linked time comes from another PC (the lead brand): redraw the cards when it changes
+  var linkedSig = '';
+  setInterval(function () {
+    try {
+      if (readError) return;
+      var sig = JSON.stringify(branches.concat(linkedExtras()).map(function (b) { var l = linkedNow(b); return l ? b.name + ':' + l.mins : ''; }).filter(Boolean));
+      if (sig !== linkedSig) { linkedSig = sig; draw(); }
+    } catch (e) {}
+  }, 10000);
   setInterval(function () { try { reqTick(); } catch (e) {} }, 10000);
   /* Health report for the sync page's Health panel (this page, every minute): is the briefing read, is this
      the auto PC, the last self-check and what it had to fix, failures of the last 24 h, the last night run. */
