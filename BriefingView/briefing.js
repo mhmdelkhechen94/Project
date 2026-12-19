@@ -913,7 +913,7 @@
     try { fillPick(); } catch (e) {}
     // One branch chosen: show it whatever the other filters say
     var shown = branches;
-    try { shown = branches.concat(linkedExtras()); } catch (e) {}
+    try { var ex = linkedExtras(); if (ex.length) { shown = branches.concat(ex); assignColors(shown); } } catch (e) {}   // 4.61.3: an added linked card gets a colour too
     var list = ui.branch ? shown.filter(function (b) { return key(b.name) === ui.branch; }) : shown.filter(matches);
     if (ui.only86 && !ui.branch) list = list.filter(needsAction);
     grid.classList.toggle('bxv-grid-one', !!ui.branch);

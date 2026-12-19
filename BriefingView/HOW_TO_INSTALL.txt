@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.61.2 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.61.3 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
 THIS ZIP (4.48.0, Dec 16 2026)
@@ -336,3 +336,4 @@ IF SOMETHING IS WRONG
 
 4.61.1 - Linked time: only the time is shown on the card (no "via ..." text).
 4.61.2 - Links editor on a phone: wide tables scroll inside their box (the page no longer runs off the screen), the Email cards fit the screen.
+4.61.3 - A card added only for a linked time (e.g. BT Hazmieh) now gets a real branch colour instead of grey.
