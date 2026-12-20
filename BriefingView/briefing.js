@@ -2643,7 +2643,7 @@
   }
   /* Minutes added on top of the briefing time when it goes into Weevi. RD: +5 everywhere (briefing 45 → Weevi 50,
      30 → 35, Bayada 70 → 75). The links file can override ("spanExtra": { rd: { _: 5, bayada: 0 } }). */
-  var SPAN_EXTRA_DEFAULT = { rd: { _: 5 } };   // every RD branch, Bayada too: briefing 70 → Weevi 75 (normal 40 → 45)
+  var SPAN_EXTRA_DEFAULT = { rd: { _: 5 }, dd: { _: 5 } };   // 4.62.2: DD like RD (briefing 35 = Weevi 40, briefing 50 = Weevi 55)   // every RD branch, Bayada too: briefing 70 → Weevi 75 (normal 40 → 45)
   function spanExtra(brand, bk) {
     var o = (TL.spanExtra && TL.spanExtra[brand]) || SPAN_EXTRA_DEFAULT[brand] || {};
     var n = Number(o[bk] != null ? o[bk] : o._); return isFinite(n) && n >= 0 && n < 120 ? n : 0;
@@ -3225,7 +3225,7 @@
   // Delivery time in the card header: the window active now (or the last posted one, dimmed when none is active)
   /* The branch's normal time AS SHOWN IN THE BRIEFING (view only; Weevi is not affected):
      RD: Weevi normal minus 5 (35 → 30, Bayada 45 → 40). DD / BT: the Weevi default as it is (DD 40, BT Hazmieh 50 …). */
-  var VIEW_LESS = { rd: { _: 5 } };   // RD only (briefing 30 = Weevi 35, Bayada 40 = 45). DD / BT: the card shows the Weevi default itself (4.40.4)
+  var VIEW_LESS = { rd: { _: 5 }, dd: { _: 5 } };   // 4.62.2: DD too (normal shows 35, Weevi 40)   // RD only (briefing 30 = Weevi 35, Bayada 40 = 45). DD / BT: the card shows the Weevi default itself (4.40.4)
   function viewNormal(b) {
     var br = brandOf(b), bk = baseKey(b.name), n = fixedNormal(br, bk);
     if (n == null) return null;

@@ -109,6 +109,12 @@
     if (Number(Z0.deliverySpan) === want) return { ok: true, same: true };
     var body = asForm(Z0); body.deliverySpan = want;
     var r = await b.weeviApi('/api/branches/UpdateBranch?submissionType=saveAndGoBack', { method: 'POST', body: JSON.stringify(body) });
+    // 4.62.2: Weevi refused the picture as we wrote it ("Invalid file name in imgSrc", Dec 20 MAR ROUKOUZ DEKWANEH): send it exactly as Weevi gave it
+    if (r.status === 400 && /imgSrc/i.test(String(r.text || '')) && Z0.imgSrc != null) {
+      body.imgSrc = Z0.imgSrc;
+      r = await b.weeviApi('/api/branches/UpdateBranch?submissionType=saveAndGoBack', { method: 'POST', body: JSON.stringify(body) });
+      log('time-zone-img-retry', { branch: job.branchName, zone: Z0.title || zid, status: r.status });
+    }
     if (r.status !== 200) return { ok: false, bad: r.status >= 400 && r.status < 500, why: 'Weevi answered ' + r.status + ' (zone ' + (Z0.title || zid) + ')' + (r.text ? ': ' + r.text : '') };
     var g1 = await b.weeviApi('/api/branches/getbyid?id=' + zid + q), Z1 = g1.json && g1.json.model;
     if (!Z1) return { ok: true, unchecked: true };
