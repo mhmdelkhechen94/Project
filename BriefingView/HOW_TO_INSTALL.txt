@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.62.4 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.62.5 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
 THIS ZIP (4.48.0, Dec 16 2026)
@@ -342,3 +342,4 @@ IF SOMETHING IS WRONG
 4.62.2 - DD works like RD: briefing time + 5 = Weevi (normal shows 35 = Weevi 40; briefing 50 = Weevi 55, Busy +15). A Weevi zone with a picture that Weevi refused ("Invalid file name in imgSrc") is sent again with the picture exactly as Weevi gave it.
 4.62.3 - Operations hubs: DD and BT briefing times are written into delays.js too (DD:DD Achrafieh, DD:DD Hamra, DD:DD Jounieh, DD:DD MDC, BT:Badaro, BT:Broumana, BT:Dunes, BT:Hazmieh, BT:MDC), like RD. Each brand's own times only (the hubs add linked times themselves). Every auto PC (RD, DD, BT) connects the Operations folder once on its sync page.
 4.62.4 - Own time + linked time are ADDED (like the Operations hub): DD Achrafieh posts 50 (+15) and RD BDC1 is +15 -> card 65, Weevi 70 (Busy +30), hub +30.
+4.62.5 - Fix: a card with its own posted time showed e.g. 300 MIN instead of 30 (4.62.4). Full test of today's changes: own + linked added, DD +5, picture zone, delays.js for RD / DD / BT.

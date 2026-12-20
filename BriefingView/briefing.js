@@ -3309,7 +3309,7 @@
     var changed = !!(ch && ch.until > Date.now());
     var span = el('span', 'bxv-head-time' + (idle ? ' bxv-head-time-idle' : '') + (changed ? ' bxv-changed' : ''));
     // 4.62.4: its own time AND the lead's raise are ADDED (DD Achrafieh +15 of its own + RD BDC1 +15 = +30), like the Operations hub and Weevi
-    var lp = idle ? null : linkedPlus(b), shown = cur.mins + (lp ? lp.plus : 0);
+    var lp = idle ? null : linkedPlus(b), shown = lp ? Number(cur.mins) + Number(lp.plus) : cur.mins;   // numbers, not text ("30" + 0 = "300")
     span.appendChild(el('span', 'bxv-head-m', shown + ' MIN'));
     if (changed && ch.was) span.appendChild(el('span', 'bxv-head-was', 'was ' + ch.was));
     span.title = (idle ? 'No delivery window active now. Last posted: ' : 'Delivery time now: ') +

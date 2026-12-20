@@ -27,7 +27,7 @@ function runScenario(sc, verbose) {
     /* ---------- fake Weevi server ---------- */
     const B = sc.branch, zones = {}; let deltaSaves = 0;
     let branch = { id: B.id, title: B.title, isRush: !!sc.start.busy, rushDeliverySpan: sc.start.busy || 0, deliverySpan: B.normal, isBusy: false, imgSrc: '[]', BranchPositions: [{ id: 1, lat: 33.1, lng: 35.1 }], phone: '01', countryId: 1 };
-    B.zones.forEach(function (z, i) { zones[z.id] = { id: z.id, branchId: B.id, title: z.title, deliverySpan: z.normal + (sc.start.shift || 0) + (z.handOff || 0), imgSrc: null, BranchPositions: [{ id: 100 + i, lat: 33 + i, lng: 35 + i }], countryId: 1 }; });
+    B.zones.forEach(function (z, i) { zones[z.id] = { id: z.id, branchId: B.id, title: z.title, deliverySpan: z.normal + (sc.start.shift || 0) + (z.handOff || 0), imgSrc: (sc.imgZone === z.id ? [{ name: 'zone-pic.png' }] : null), BranchPositions: [{ id: 100 + i, lat: 33 + i, lng: 35 + i }], countryId: 1 }; });
     const queue = [], seen = [];   // queue: writes Weevi accepted but has not applied yet
     (sc.preQueue || []).forEach(function (q) { queue.push({ when: T0 + q.atMin * 60000, apply: function () { Object.keys(zones).forEach((k) => { zones[k].deliverySpan += q.delta; }); } }); });
     let writes = 0;
@@ -54,6 +54,7 @@ function runScenario(sc, verbose) {
           if (snap.ch) Object.keys(zones).forEach((k) => { zones[k].deliverySpan += snap.ch; });   // Weevi: added to EVERY zone
         });
       } else if (zones[id]) {
+        if (sc.imgZone === id && JSON.stringify(body.imgSrc) !== JSON.stringify(zones[id].imgSrc)) return { status: 400, body: '{"message":"Invalid file name in imgSrc"}' };
         const v = Number(body.deliverySpan);
         if (body.phone === undefined) delete zones[id].phone; else zones[id].phone = body.phone;   // the record as sent (a put-back restores it)
         if (sc.zoneSideEffect && sc.zoneSideEffect.indexOf(id) >= 0 && v !== zones[id].deliverySpan) zones[id].phone = 'changed by Weevi';   // the put-back save (old time) does not do it
@@ -127,15 +128,16 @@ function runScenario(sc, verbose) {
     const API = 'https://api.weevi.com', K = API + '|' + B.id;
     let lastSig = null, lastVerify = now;
     function wantAt(m) { let w = 'normal'; sc.timeline.forEach((s) => { if (m >= s.at) w = s.want; }); return w; }
+    function plusAt(m) { let p = 0; sc.timeline.forEach((s) => { if (m >= s.at) p = s.plus || 0; }); return p; }
     function briefingTick() {
-      const w = wantAt(at(now)), sig = (w === 'normal' ? 'n' : w) + '+0@' + B.normal + '#busy3';
+      const w = wantAt(at(now)), pl = plusAt(at(now)), sig = (w === 'normal' ? 'n' : w) + '+' + pl + '@' + B.normal + '#busy3';
       const jobs = clone(store['bxv-span-jobs']) || {}, rc = clone(store['bxv-span-recheck']) || {};
       let add = false;
       if (sig !== lastSig) { lastSig = sig; add = true; }
       if (rc[K] && rc[K] <= now) { delete rc[K]; chrome.storage.local.set({ 'bxv-span-recheck': rc }); if (!jobs[K]) add = true; }
       if (now - lastVerify >= 10 * 60000) { lastVerify = now; if (!jobs[K]) add = true; }
       if (add) {
-        jobs[K] = { api: API, brand: B.brand, branchId: B.id, branchName: B.title, normal: B.normal, zone: null, own: w === 'normal' ? null : w, plus: 0, why: '', want: w === 'normal' ? 'normal' : sig, fast: false, exact: sc.exact, at: now };
+        jobs[K] = { api: API, brand: B.brand, branchId: B.id, branchName: B.title, normal: B.normal, zone: null, own: w === 'normal' ? null : w, plus: pl, why: pl ? 'RD BDC1' : '', want: w === 'normal' && !pl ? 'normal' : sig, fast: false, exact: sc.exact, at: now };
         chrome.storage.local.set({ 'bxv-span-jobs': jobs });
       }
     }
@@ -184,6 +186,12 @@ const SCEN = [
     timeline: [{ at: 0, want: 'normal' }, { at: 30, want: 55 }, { at: 70, want: 'normal' }], minutes: 110, allowLowUntil: 6 },
   { name: 'A manager changes Mar Mikhael 50 → 60 in Weevi at normal time: kept, and the next raise starts from 60', exact: true, branch: DD, start: {}, lag: 1,
     handEdits: [{ at: 20, zone: 5004, span: 60, normal: 60 }], timeline: [{ at: 0, want: 'normal' }, { at: 50, want: 55 }, { at: 90, want: 'normal' }], minutes: 130 },
+  { name: 'Own + linked ADDED: DD Achrafieh 55 (+15) and RD BDC1 +15 -> Busy +30, zones +30; BDC1 back -> +15; all back -> normal', exact: true, branch: DD, start: {}, lag: 1,
+    timeline: [{ at: 5, want: 55 }, { at: 30, want: 55, plus: 15 }, { at: 80, want: 55, plus: 0 }, { at: 120, want: 'normal', plus: 15 }], minutes: 170 },
+  { name: 'Linked only (BDC1 +20, nothing posted) then all back to normal', exact: true, branch: DD, start: {}, lag: 1,
+    timeline: [{ at: 5, want: 'normal', plus: 20 }, { at: 60, want: 'normal', plus: 0 }], minutes: 110 },
+  { name: 'Dec 20: zone with a picture Weevi refuses as we write it ("Invalid file name in imgSrc"): sent again as Weevi gave it, set', exact: true, branch: DD, start: {}, lag: 1, imgZone: 5003,
+    timeline: [{ at: 5, want: 55 }, { at: 60, want: 'normal' }], minutes: 110 },
   { name: 'Editor switch "exact zone times" OFF (old setting): still exact, Weevi very slow (35 min late)', exact: false, branch: DD, start: {}, lag: 35, timeline: UPDOWN, minutes: 320 }
 ];
 
@@ -194,8 +202,9 @@ const SCEN = [
   for (const i of pick) {
     const sc = SCEN[i], B = sc.branch;
     const r = await runScenario(sc, verbose);
-    const maxRaise = Math.max(0, ...sc.timeline.map((s) => s.want === 'normal' ? 0 : Math.max(s.want, B.normal) - B.normal));
-    const finalWant = (function () { const w = sc.timeline[sc.timeline.length - 1].want; return w === 'normal' ? 0 : Math.max(w, B.normal) - B.normal; })();
+    const raise = (s) => (s.want === 'normal' ? 0 : Math.max(s.want, B.normal) - B.normal) + (s.plus || 0);   // own + linked: ADDED (4.62.4)
+    const maxRaise = Math.max(0, ...sc.timeline.map(raise));
+    const finalWant = raise(sc.timeline[sc.timeline.length - 1]);
     const bad = [];
     r.seen.forEach((s) => s.z.forEach((z) => {
       let n = B.zones.filter((x) => String(x.id) === z.id)[0].normal;

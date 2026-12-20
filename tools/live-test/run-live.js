@@ -106,30 +106,30 @@ async function api(route) {
 
   console.log('\n=== 1. Weevi normal speed: DD Achrafieh 55 min (Busy 15, every Achrafieh zone +15, Hamra untouched)');
   S.lag = 2000; await post('DD Achrafieh', 55);
-  await phase('Achrafieh raised to 55', { 591: 15, 669: 0 }, 180000, { 591: 15, 669: 0 });
+  await phase('Achrafieh raised to 55 (DD: Weevi 60, Busy 20)', { 591: 20, 669: 0 }, 180000, { 591: 20, 669: 0 });
 
   console.log('\n=== 2. Weevi SLOW (every save lands 100 s late): DD Achrafieh 70 min (Busy 30)');
   S.lag = 100000; await post('DD Achrafieh', 70);
-  await phase('Achrafieh 70 with slow Weevi: no double add', { 591: 30, 669: 0 }, 9 * 60000, { 591: 30, 669: 0 });
+  await phase('Achrafieh 70 with slow Weevi: no double add (Weevi 75)', { 591: 35, 669: 0 }, 9 * 60000, { 591: 35, 669: 0 });
 
   console.log('\n=== 3. Weevi refuses the direct branch save (400): DD Hamra 60 min, Busy must go through the Location Settings form');
   S.lag = 2000; S.refuseApiBranchSave = true; await post('DD Hamra', 60);
-  await phase('Hamra 60 via the form fallback', { 591: 30, 669: 20 }, 4 * 60000, { 591: 30, 669: 20 });
+  await phase('Hamra 60 via the form fallback (Weevi 65)', { 591: 35, 669: 25 }, 4 * 60000, { 591: 35, 669: 25 });
   S.refuseApiBranchSave = false;
 
   console.log('\n=== 4. Weevi tab reloaded in the middle of a change: DD Achrafieh 50 min (Busy 10), slow Weevi 40 s');
   S.lag = 40000; await post('DD Achrafieh', 50);
   setTimeout(() => { weevi.reload().then(() => console.log('  [test ' + mins() + 'm] Weevi tab reloaded')).catch(() => {}); }, 45000);
-  await phase('Achrafieh 50 after a tab reload mid-change', { 591: 10, 669: 20 }, 8 * 60000, { 591: 30, 669: 20 });
+  await phase('Achrafieh 50 after a tab reload mid-change (Weevi 55)', { 591: 15, 669: 25 }, 8 * 60000, { 591: 35, 669: 25 });
 
   console.log('\n=== 4b. Weevi always refuses ONE zone (Ras Beirut): DD Hamra 45 min (Busy 5), the other zones must still change');
   S.lag = 2000; S.refuseZoneIds = [7102]; await post('DD Hamra', 45);
-  await phase('Hamra 45 with Ras Beirut refused: Hamra + Verdun set, Ras Beirut left at 65', { 591: 10, 669: 5 }, 4 * 60000, { 591: 30, 669: 20 }, { 7102: 65 });
+  await phase('Hamra 45 with Ras Beirut refused: Hamra + Verdun set, Ras Beirut left at 70', { 591: 15, 669: 10 }, 4 * 60000, { 591: 35, 669: 25 }, { 7102: 70 });
 
   console.log('\n=== 5. Everything back to normal (clean briefing), Weevi slow 30 s');
   S.lag = 30000; await clean();
-  S.fixed = { 7102: 65 };   // Ras Beirut is still refused: left alone (6 h), everything else back to normal
-  await phase('all branches back to normal (refused zone left alone)', { 591: 0, 669: 0 }, 8 * 60000, { 591: 10, 669: 20 });
+  S.fixed = { 7102: 70 };   // Ras Beirut is still refused: left alone (6 h), everything else back to normal
+  await phase('all branches back to normal (refused zone left alone)', { 591: 0, 669: 0 }, 8 * 60000, { 591: 15, 669: 25 });
   const direct = S.saves.filter((x) => x.kind === 'api-branch').length;
   results.push({ name: 'Busy never sent with the direct save while "fast delivery time" is OFF (' + direct + ' direct saves)', ok: direct === 0 });
 
