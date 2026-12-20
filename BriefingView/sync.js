@@ -772,8 +772,8 @@
     });
     // 4.62.0: what Weevi has now (timing.js on the auto PC)
     (Array.isArray(h.timing) ? h.timing : []).forEach(function (t) {
-      if (t.status === 'fail') prob('err', t.name + ': delivery time not set yet (' + t.why + ').', 'It is tried again by itself. If it stays, set it by hand in Weevi.');
-      if (t.held && t.held.length) prob('warn', t.name + ': Weevi refused zone' + (t.held.length > 1 ? 's' : '') + ' ' + t.held.join(', ') + ' (left alone 6 h).', 'Type ' + (t.held.length > 1 ? 'them' : 'it') + ' in Weevi by hand: normal time' + (t.extra ? ' + ' + t.extra + ' min' : '') + '.');
+      if (t.status === 'fail') prob('err', t.name + ': the delivery time is not set in Weevi yet.', 'Nothing for now, it keeps trying by itself. If this is still here in 15 minutes, set the time by hand in Weevi.');
+      if (t.held && t.held.length) prob('warn', t.name + ': Weevi did not accept the time for ' + t.held.join(', ') + '.', 'In Weevi, open ' + t.name + ' and type the time for ' + (t.held.length > 1 ? 'these areas' : 'this area') + ' by hand (its normal time' + (t.extra ? ' + ' + t.extra + ' min' : '') + ').');
     });
     (h.config || []).slice(0, 4).forEach(function (c) { prob('warn', 'Setup: ' + c, 'Fix it in the links editor, then Save.'); });
     if (h.reset && h.reset.length) chip('Normal by button: ' + h.reset.length, 'warn');
@@ -857,32 +857,52 @@
       var S = states[br] = brandState(st, br);
       var errs = S.probs.filter(function (x) { return x.sev === 'err'; }).length, warns = S.probs.length - errs;
       totalProbs += S.probs.length;
-      var c = el('div', 'brow' + (errs ? ' bad' : '')), top = el('div', 'top'), nm = el('div', 'name', NAMES[br]);
-      if (S.a) nm.appendChild(el('span', 'who', S.a.pc.code + ' · v' + (S.a.pc.v || '?') + ' · ' + ago(S.a.h.at)));
-      top.appendChild(nm);
-      top.appendChild(el('span', 'pill ' + (errs ? 'bad' : warns ? 'off' : 'on'), errs ? errs + ' to fix' : warns ? warns + ' to check' : 'All good'));
+      /* 4.62.1: easy to read: one big status, four simple tiles, at most 3 problems shown with what to do,
+         everything technical folded under "More details" */
+      var c = el('div', 'brow' + (errs ? ' bad' : warns ? ' warnb' : '')), top = el('div', 'top');
+      top.appendChild(el('div', 'name', NAMES[br]));
+      top.appendChild(el('span', 'big ' + (errs ? 'bad' : warns ? 'off' : 'on'), errs ? '✗ Needs attention' : warns ? '⚠ Check ' + (warns > 1 ? warns + ' things' : '1 thing') : '✓ All good'));
       c.appendChild(top);
-      var ch = el('div', 'chips'); S.chips.forEach(function (x) { ch.appendChild(el('span', 'chip ' + x.c, x.t)); }); c.appendChild(ch);
+      var TILES = [['Briefing', /^Briefing/], ['Delivery times', /^Times/], ['Items', /^Items/], ['Night run', /^Night/]];
+      var tl = el('div', 'tiles');
+      if (!S.a || S.chips.some(function (x) { return /^(No auto PC|Last seen)/.test(x.t); })) {
+        var t0 = el('div', 'tile err'); t0.appendChild(el('span', 'tl', 'Main PC')); t0.appendChild(el('span', 'tv', S.a ? 'Not reporting' : 'Not found')); tl.appendChild(t0);
+      } else TILES.forEach(function (T) {
+        var x = S.chips.filter(function (y) { return T[1].test(y.t); })[0], cls = x ? x.c : 'mute';
+        var t = el('div', 'tile ' + (cls || 'ok')); t.appendChild(el('span', 'tl', T[0]));
+        t.appendChild(el('span', 'tv', cls === 'err' ? 'Problem' : cls === 'warn' ? 'Check' : cls === 'mute' ? 'Waiting' : 'OK'));
+        tl.appendChild(t);
+      });
+      c.appendChild(tl);
       if (S.probs.length) {
-        var ul = el('ul', 'probs');
-        S.probs.forEach(function (x) {
-          var li = el('li', x.sev === 'warn' ? 'warn' : null, x.what);
-          if (x.fix) li.appendChild(el('span', 'fix', '→ ' + x.fix));
+        var ul = el('ul', 'probs'), extra = null;
+        S.probs.forEach(function (x, i) {
+          var li = el('li', x.sev === 'warn' ? 'warn' : null);
+          li.appendChild(el('span', 'pw', x.what));
+          if (x.fix) { var f = el('span', 'fix'); f.appendChild(el('b', null, 'What to do: ')); f.appendChild(document.createTextNode(x.fix)); li.appendChild(f); }
           if (x.zone) {
             var b = el('button', 'zbtn', 'Fixed it'); b.type = 'button'; b.style.marginTop = '6px';
             b.addEventListener('click', function () { b.disabled = true; b.textContent = 'Sent…'; send('zones-ok', 'Zones fixed: ' + x.zone.branch, { brand: br, k: x.zone.k }); setTimeout(refresh, 20000); });
             li.appendChild(b);
           }
-          ul.appendChild(li);
+          if (i < 3) ul.appendChild(li);
+          else { if (!extra) { extra = el('details', 'more'); extra.appendChild(el('summary', null, 'Show ' + (S.probs.length - 3) + ' more')); extra.appendChild(el('ul', 'probs')); } extra.lastChild.appendChild(li); }
         });
         c.appendChild(ul);
+        if (extra) c.appendChild(extra);
       }
-      if (S.a && S.h && Date.now() - S.h.at < 5 * 60000) c.appendChild(weeviBox(S.h, br));
-      if (S.a) c.appendChild(nightBox(S.h, br));
+      if (S.a) {
+        var md = el('details', 'more mdet'); md.appendChild(el('summary', null, 'More details'));
+        md.appendChild(el('div', 'who', 'Main PC: ' + S.a.pc.code + ' · version ' + (S.a.pc.v || '?') + ' · last report ' + ago(S.a.h.at)));
+        if (S.chips.length) { var ch = el('div', 'chips'); S.chips.forEach(function (x) { ch.appendChild(el('span', 'chip ' + x.c, x.t)); }); md.appendChild(ch); }
+        if (S.h && Date.now() - S.h.at < 5 * 60000) md.appendChild(weeviBox(S.h, br));
+        md.appendChild(nightBox(S.h, br));
+        c.appendChild(md);
+      }
       box.appendChild(c);
     });
     $('hsum').className = 'pill ' + (totalProbs ? 'bad' : 'on');
-    $('hsum').textContent = totalProbs ? totalProbs + ' to check' : 'Everything OK';
+    $('hsum').textContent = totalProbs ? '⚠ ' + totalProbs + ' to check' : '✓ Everything OK';
     // PCs: only the ones that need something, the rest counted
     var pb = $('hpcs'); pb.textContent = '';
     var good = 0, flagged = [];

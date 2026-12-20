@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.62.0 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.62.1 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
 THIS ZIP (4.48.0, Dec 16 2026)
@@ -338,3 +338,4 @@ IF SOMETHING IS WRONG
 4.61.2 - Links editor on a phone: wide tables scroll inside their box (the page no longer runs off the screen), the Email cards fit the screen.
 4.61.3 - A card added only for a linked time (e.g. BT Hazmieh) now gets a real branch colour instead of grey.
 4.62.0 - Health page: "Weevi now" per brand (wanted time, Busy in Weevi, zones right, refused zones, state) and each branch's learned normal zone times with a Relearn button. Banner on DD / BT when RD's times stop coming (linked times paused). Compact button for smaller cards (desktop). Old unused code removed.
+4.62.1 - Health page made easy to read: one big status per brand, four simple boxes (Briefing, Delivery times, Items, Night run: OK / Check / Problem), at most 3 problems shown each with "What to do", all technical details folded under "More details". Setup help folded away.
