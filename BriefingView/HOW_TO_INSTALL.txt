@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.62.2 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.62.3 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
 THIS ZIP (4.48.0, Dec 16 2026)
@@ -340,3 +340,4 @@ IF SOMETHING IS WRONG
 4.62.0 - Health page: "Weevi now" per brand (wanted time, Busy in Weevi, zones right, refused zones, state) and each branch's learned normal zone times with a Relearn button. Banner on DD / BT when RD's times stop coming (linked times paused). Compact button for smaller cards (desktop). Old unused code removed.
 4.62.1 - Health page made easy to read: one big status per brand, four simple boxes (Briefing, Delivery times, Items, Night run: OK / Check / Problem), at most 3 problems shown each with "What to do", all technical details folded under "More details". Setup help folded away.
 4.62.2 - DD works like RD: briefing time + 5 = Weevi (normal shows 35 = Weevi 40; briefing 50 = Weevi 55, Busy +15). A Weevi zone with a picture that Weevi refused ("Invalid file name in imgSrc") is sent again with the picture exactly as Weevi gave it.
+4.62.3 - Operations hubs: DD and BT briefing times are written into delays.js too (DD:DD Achrafieh, DD:DD Hamra, DD:DD Jounieh, DD:DD MDC, BT:Badaro, BT:Broumana, BT:Dunes, BT:Hazmieh, BT:MDC), like RD. Each brand's own times only (the hubs add linked times themselves). Every auto PC (RD, DD, BT) connects the Operations folder once on its sync page.

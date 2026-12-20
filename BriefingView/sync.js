@@ -271,7 +271,13 @@
      - a delay is cleared only when this PC set it ({del, ts} like the hub, so the clear travels). */
   var hub = null, hubBusy = false, hubAgain = false, hubTimer = null, hubBeat = null;
   var HUB_FILE = 'delays.js', HUB_WANT = 'bxv-hub-want', HUB_MINE = 'bxv-hub-mine';
-  function rdAuto() { return !!(me && (me.autoBrands || []).indexOf('rd') >= 0); }
+  // 4.62.3: RD, DD and BT all write delays.js: any auto PC (its brands' own lines only)
+  function rdAuto() { return !!(me && (me.autoBrands || []).some(function (b) { return b === 'rd' || b === 'dd' || b === 'bt'; })); }
+  function hasOps() {                                  // the Operations folder: RD_, DD_ or BT_Operations.html next to delays.js
+    var n = ['RD_Operations.html', 'DD_Operations.html', 'BT_Operations.html'];
+    function one(i) { return i >= n.length ? Promise.reject(new Error('none')) : hub.getFileHandle(n[i], { create: false }).catch(function () { return one(i + 1); }); }
+    return one(0);
+  }
   function hubShow(state, text, detail, button) {
     $('hubrow').hidden = false;
     var p = $('hubstate');
@@ -299,7 +305,7 @@
         return parseDelays(t);
       }, function (e) {
         if (!e || e.name !== 'NotFoundError') throw e;     // only a file that is really not there may be created
-        return hub.getFileHandle('RD_Operations.html', { create: false }).then(function () {
+        return hasOps().then(function () {
           hubBase = null;
           return { v: 1, updated: 0, state: {}, log: [], fresh: true };
         }, function () { var w = new Error('wrong folder'); w.name = 'WrongFolder'; throw w; });
@@ -328,10 +334,15 @@
     if (hubBusy) { hubAgain = true; return Promise.resolve(); }
     hubBusy = true;
     var want, mine, wrote = [];
-    return new Promise(function (res) { chrome.storage.local.get([HUB_WANT, HUB_MINE], res); }).then(function (r) {
-      want = r && r[HUB_WANT]; mine = (r && r[HUB_MINE]) || {};
-      if (!want || !want.want || Date.now() - want.at > 3 * 60000) {
-        hubShow('idle', 'Waiting', 'Waiting for the RD briefing (open it on this PC). Nothing is changed in the hub meanwhile.');
+    return new Promise(function (res) { chrome.storage.local.get([HUB_WANT, HUB_WANT + '|rd', HUB_WANT + '|dd', HUB_WANT + '|bt', HUB_MINE], res); }).then(function (r) {
+      mine = (r && r[HUB_MINE]) || {};
+      // one list of full hub keys ("RD:BDC 1", "DD:DD Achrafieh", "BT:Badaro") from every brand whose briefing is open and fresh;
+      // a brand with no fresh briefing is not touched at all
+      want = { want: {} };
+      var src = [['RD', r && (r[HUB_WANT + '|rd'] || r[HUB_WANT])], ['DD', r && r[HUB_WANT + '|dd']], ['BT', r && r[HUB_WANT + '|bt']]];
+      src.forEach(function (x) { var w = x[1]; if (w && w.want && Date.now() - w.at <= 3 * 60000) Object.keys(w.want).forEach(function (n) { want.want[x[0] + ':' + n] = w.want[n]; }); });
+      if (!Object.keys(want.want).length) {
+        hubShow('idle', 'Waiting', 'Waiting for a briefing page (RD, DD or BT) on this PC. Nothing is changed in the hub meanwhile.');
         return null;
       }
       return readHub();
@@ -339,7 +350,7 @@
       if (!d) return;
       var now = Date.now(), changed = false;
       Object.keys(want.want).forEach(function (name) {
-        var k = 'RD:' + name, m = Number(want.want[name]) || 0, e = d.state[k], my = mine[k];
+        var k = name, m = Number(want.want[name]) || 0, e = d.state[k], my = mine[k];
         var live = e && !e.del ? Number(e.minutes) || 0 : 0;
         var touched = !!(e && my && Number(e.ts) > Number(my.ts));     // someone changed it in the hub after this PC
         if (m > 0) {
@@ -370,7 +381,7 @@
         return readHub();                                  // read back: our lines must be there
       }).then(function (back) {
         var ok = Object.keys(want.want).every(function (name) {
-          var k = 'RD:' + name, x = back.state[k], y = d.state[k];
+          var k = name, x = back.state[k], y = d.state[k];
           return !y || (x && x.ts === y.ts);
         });
         if (!ok) throw new Error('delays.js did not keep the change (a hub saved at the same moment), trying again');
@@ -386,7 +397,7 @@
     }).catch(function (e) {
       var n = e && e.name;
       if (n === 'NotAllowedError' || n === 'SecurityError') hubShow('off', 'Off', 'Chrome needs your permission again for the Operations folder.', 'Connect Operations folder');
-      else if (n === 'WrongFolder') hubShow('bad', 'Wrong folder', 'There is no RD_Operations.html in this folder. Press "Choose another folder" and pick the folder with RD_Operations.html and delays.js.', 'Connect Operations folder');
+      else if (n === 'WrongFolder') hubShow('bad', 'Wrong folder', 'There is no Operations page (RD_, DD_ or BT_Operations.html) in this folder. Press "Choose another folder" and pick the folder with the Operations pages and delays.js.', 'Connect Operations folder');
       else if (n === 'NotFoundError' || n === 'InvalidStateError') hubShow('off', 'Choose the folder again', 'The Operations folder was replaced or moved. Choose it again.', 'Connect Operations folder');
       else if (n === 'Changed') hubShow('on', 'On', 'A hub saved delays.js at the same moment: merging again (no change is lost).');
       else hubShow('bad', 'Not saved', ((e && e.message) || 'error') + '. It tries again by itself every minute.');
@@ -426,7 +437,7 @@
     if (!rdAuto()) return;
     return getHubDir().then(function (h) {
       hub = h || null;
-      if (!hub) { hubShow('off', 'Not connected', 'Press the button and choose the folder with RD_Operations.html and delays.js (Y:).', 'Connect Operations folder'); return; }
+      if (!hub) { hubShow('off', 'Not connected', 'Press the button and choose the folder with the Operations pages and delays.js (Y:).', 'Connect Operations folder'); return; }
       return hasWrite(hub).then(function (ok) {
         if (ok) return hubStart();
         hubShow('off', 'Off', 'Chrome needs your permission again (after a restart). Press the button once.', 'Connect Operations folder');
@@ -476,7 +487,7 @@
   // Save right after anything changes (an 86 done, an item turned on, a tick)
   chrome.storage.onChanged.addListener(function (ch, area) {
     if (area !== 'local') return;
-    if (ch[HUB_WANT] && hub) { clearTimeout(hubTimer); hubTimer = setTimeout(hubSync, 300); }
+    if ((ch[HUB_WANT] || ch[HUB_WANT + '|rd'] || ch[HUB_WANT + '|dd'] || ch[HUB_WANT + '|bt']) && hub) { clearTimeout(hubTimer); hubTimer = setTimeout(hubSync, 300); }
     if (Object.keys(ch).some(function (k) { return k.indexOf('h|') === 0 || k === 'bxv-ack-sync' || k.indexOf('bxv-check|') === 0 || k.indexOf('bxv-times|') === 0 || k.indexOf('bxv-health|') === 0 || k === 'bxv-req'; })) schedule(400);
   });
   // The role can change in the editor (a PC added / removed): check every minute

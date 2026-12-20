@@ -3090,7 +3090,7 @@
     if (!brands.length) return;
     var now = Date.now(), ready = [], page = PAGE_BRAND || 'rd';
     if (brands.indexOf(page) < 0) return;
-    if (page === 'rd' && !force) hubTick(now);         // RD Operations hub: same times into delays.js (written by the sync page)
+    if (!force && PAGE_KEY !== 'btb') hubTick(now, page);   // Operations hubs: same times into delays.js (written by the sync page); 4.62.3: RD, DD and BT
     var W = weeviFor(page); if (!W || !W.branches || !W.api) return;
     var api = String(W.api).replace(/\/+$/, '');
     // every Weevi branch of this brand once (a linked branch can move even with nothing posted for it)
@@ -3167,14 +3167,23 @@
   var HUB_NAME_DEFAULT = { 'bdc ash': 'BDC 1', 'bdc1': 'BDC 1', 'bdc 1': 'BDC 1', 'bdc am': 'BDC2', 'bdc2': 'BDC2', 'bdc 2': 'BDC2',
     'mdc': 'MDC', 'jounieh': 'Kaslik', 'kaslik': 'Kaslik', 'kdc': 'Kaslik', 'tripoli': 'Tripoli', 'broumana': 'Broumana',
     'batroun': 'Batroun', 'bayada': 'Biyada', 'biyada': 'Biyada', 'level two': 'Biyada', 'black barn': 'Black Barn' };
+  // 4.62.3: DD and BT write in the same delays.js (keys "DD:DD Achrafieh", "BT:Badaro"). Only each branch's OWN briefing
+  // time: the hubs add the linked times themselves (their "links": BDC 1 → DD Achrafieh, BT Hazmieh, BT Badaro …).
+  var HUB_NAMES_BY = {
+    dd: { 'achrafieh': 'DD Achrafieh', 'ashrafieh': 'DD Achrafieh', 'hamra': 'DD Hamra', 'jounieh': 'DD Jounieh', 'kdc': 'DD Jounieh', 'kaslik': 'DD Jounieh', 'mdc': 'DD MDC' },
+    bt: { 'badaro': 'Badaro', 'bdc': 'Badaro', 'broumana': 'Broumana', 'dunes': 'Dunes', 'verdun': 'Dunes', 'dunes verdun': 'Dunes', 'hazmieh': 'Hazmieh', 'mdc': 'MDC' } };
   var hubSeen = { sig: null, since: 0 }, hubSentSig = '', hubSentAt = 0;
-  function hubTick(now) {
-    var map = (TL.hubNames && typeof TL.hubNames === 'object') ? TL.hubNames : HUB_NAME_DEFAULT, want = {}, typo = {};
+  function hubTick(now, page) {
+    page = page || 'rd';
+    var map = page === 'rd' ? ((TL.hubNames && typeof TL.hubNames === 'object') ? TL.hubNames : HUB_NAME_DEFAULT)
+      : ((TL.hubNamesBy && TL.hubNamesBy[page] && typeof TL.hubNamesBy[page] === 'object') ? TL.hubNamesBy[page] : HUB_NAMES_BY[page]);
+    if (!map) return;
+    var want = {}, typo = {};
     Object.keys(map).forEach(function (k) { want[map[k]] = 0; });
     branches.forEach(function (b) {
-      if (brandOf(b) !== 'rd') return;
+      if (brandOf(b) !== page) return;
       var hub = map[baseKey(b.name)]; if (!hub) return;
-      var w = spanWant(b), vn = viewNormal(b), rk = spanKeyOf('rd', baseKey(b.name));
+      var w = spanWant(b), vn = viewNormal(b), rk = spanKeyOf(page, baseKey(b.name));
       var m = w === 'normal' || vn == null || (rk && resetOn(rk)) ? 0 : Math.max(0, w - vn);
       if (m > 180) { typo[hub] = 1; return; }             // a typo (450 for 45): the hub is left as it is
       if (m > want[hub]) want[hub] = m;
@@ -3185,7 +3194,8 @@
     if (now - hubSeen.since < 20000) return;
     if (sig === hubSentSig && now - hubSentAt < 60000) return;   // refreshed every minute: a closed briefing goes stale
     hubSentSig = sig; hubSentAt = now;
-    try { chrome.storage.local.set({ 'bxv-hub-want': { at: now, want: want } }); } catch (e) {}
+    var o = {}; o['bxv-hub-want|' + page] = { at: now, brand: page.toUpperCase(), want: want };
+    try { chrome.storage.local.set(o); } catch (e) {}
   }
   function spanPending() {                    // jobs still waiting (Weevi tab closed / busy): make sure a tab is there
     if (!extOk || !realAuto() || !nightlyBrands().length) return;
