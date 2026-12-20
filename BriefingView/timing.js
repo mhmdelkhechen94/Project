@@ -195,7 +195,8 @@
     if (!city) { await notYet(k, job, 'NOT changed: no default city for ' + job.branchName + ' in the links editor', 30 * 60000, 'No default city'); return; }
     if (!(normal > 0)) { await notYet(k, job, 'NOT changed: no default time for ' + job.branchName + ' in the links editor', 30 * 60000, 'No default time'); return; }
     var own = job.own != null ? Number(job.own) : (typeof job.want === 'number' ? job.want : null), plus = Number(job.plus) || 0;
-    var target = own == null && plus <= 0 ? normal : Math.max(own || 0, normal + plus);
+    // 4.62.4: the branch's own time and the lead's raise are ADDED (own +15 and RD BDC1 +15 = +30), like the Operations hub
+    var target = (own == null ? normal : Math.max(own, normal)) + Math.max(0, plus);
     if (!(target > 0)) { await finish(k, job, 'fail', 'bad time ' + target); return; }
     if (target > 180) { await finish(k, job, 'fail', target + ' min looks wrong (a typo?), over 3 hours: not changed'); tell(job, 'Check the briefing time', target + ' min looks like a typo (over 3 hours). Weevi was not changed.', true); return; }
     if (target < normal) target = normal;                  // never below the default (briefing 30 → Weevi 35)

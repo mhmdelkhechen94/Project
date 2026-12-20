@@ -3253,11 +3253,16 @@
      show the raised time on their card at once (their normal + the same minutes, "via RD BDC1"), even when that
      branch posted nothing (a card is added for it). As soon as the branch posts its own time, its own time shows
      as usual. Same rules and minutes as the Weevi sync (Links editor "Linked times"). View only. */
-  function linkedNow(b) {
-    if (b.times.some(function (r) { return r.active && !r.replaced; })) return null;   // its own time is running: normal behaviour
+  // the lead's extra minutes for this branch (0 when none)
+  function linkedPlus(b) {
     var br = brandOf(b), bk = baseKey(b.name), fp = null;
     try { fp = followPlus(br, bk); if (!(fp.plus > 0) && (BRANCH_ALIAS[br] || {})[bk]) fp = followPlus(br, BRANCH_ALIAS[br][bk]); } catch (e) { return null; }
-    if (!fp || !(fp.plus > 0)) return null;
+    return fp && fp.plus > 0 ? fp : null;
+  }
+  function linkedNow(b) {
+    if (b.times.some(function (r) { return r.active && !r.replaced; })) return null;   // its own time is running: see timingBadge (own + linked)
+    var br = brandOf(b), bk = baseKey(b.name), fp = linkedPlus(b);
+    if (!fp) return null;
     var vn = viewNormal(b);
     if (vn == null) { var a = (BRANCH_ALIAS[br] || {})[bk]; var n2 = a ? fixedNormal(br, a) : null; vn = n2; }
     return vn == null ? null : { mins: vn + fp.plus, plus: fp.plus, why: fp.why, normal: vn };
@@ -3303,10 +3308,12 @@
     var ch = timeChanged[key(b.name) + '|' + cur.from + '|' + cur.till];
     var changed = !!(ch && ch.until > Date.now());
     var span = el('span', 'bxv-head-time' + (idle ? ' bxv-head-time-idle' : '') + (changed ? ' bxv-changed' : ''));
-    span.appendChild(el('span', 'bxv-head-m', cur.mins + ' MIN'));
+    // 4.62.4: its own time AND the lead's raise are ADDED (DD Achrafieh +15 of its own + RD BDC1 +15 = +30), like the Operations hub and Weevi
+    var lp = idle ? null : linkedPlus(b), shown = cur.mins + (lp ? lp.plus : 0);
+    span.appendChild(el('span', 'bxv-head-m', shown + ' MIN'));
     if (changed && ch.was) span.appendChild(el('span', 'bxv-head-was', 'was ' + ch.was));
     span.title = (idle ? 'No delivery window active now. Last posted: ' : 'Delivery time now: ') +
-      cur.mins + ' min, ' + shortTime(cur.from) + ' – ' + shortTime(cur.till) + (changed ? ' (changed)' : '');
+      shown + ' min' + (lp ? ' (posted ' + cur.mins + ' + ' + lp.plus + ' from ' + displayName(lp.why) + ')' : '') + ', ' + shortTime(cur.from) + ' – ' + shortTime(cur.till) + (changed ? ' (changed)' : '');
     return span;
   }
   // Rows the agent clicked: only then the ⋯ (separate Toters / Weevi) buttons show. Kept while the page redraws.
@@ -3649,7 +3656,7 @@
   setInterval(function () {
     try {
       if (readError) return;
-      var sig = JSON.stringify(branches.concat(linkedExtras()).map(function (b) { var l = linkedNow(b); return l ? b.name + ':' + l.mins : ''; }).filter(Boolean));
+      var sig = JSON.stringify(branches.concat(linkedExtras()).map(function (b) { var l = linkedNow(b), p = l ? null : linkedPlus(b); return l ? b.name + ':' + l.mins : p ? b.name + '+' + p.plus : ''; }).filter(Boolean));
       if (sig !== linkedSig) { linkedSig = sig; draw(); }
     } catch (e) {}
   }, 10000);
