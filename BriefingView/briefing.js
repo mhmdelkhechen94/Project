@@ -1811,6 +1811,10 @@
   function checkTick() {
     newestCheck();
     if (!canAct() || !ME.listed || !realAuto()) return;
+    // 4.62.6: the timed check runs only on the brand's auto PC (the one with Toters / Weevi open). A leader PC without a
+    // Toters tab used to run it too, and its "Toters: tab not open" replaced the auto PC's good result in Health (Dec 20, RD).
+    // "Check now" still works on any responsible PC.
+    if (nightlyBrands().indexOf(PAGE_BRAND || 'rd') < 0) return;
     var last = CHK ? CHK.at : 0;
     // a small delay per PC so two PCs do not read at the same moment
     var spread = 0; for (var i = 0; i < (ME.code || '').length; i++) spread = (spread * 31 + ME.code.charCodeAt(i)) % 90000;
@@ -3799,7 +3803,8 @@
         var lst = Array.isArray(C.list) ? C.list : [];
         items = { at: C.at, stillOn: lst.filter(function (x) { return x.kind === 'stillOn'; }).length, stillOff: lst.filter(function (x) { return x.kind === 'stillOff'; }).length,
           ex: lst.slice(0, 8).map(function (x) { return x.branch + ' · ' + x.sys + ' · ' + (x.what && x.what[0] || x.ing || x.item) + (x.kind === 'stillOn' ? ' still ON (86)' : ' still OFF (back in stock)'); }),
-          toters: C.toters || null, weevi: C.weevi || null };
+          // 4.62.6: whether the Toters / Weevi TAB is open only counts from this PC's own check (another PC may simply not keep them open)
+          toters: C.by && ME.code && C.by !== ME.code ? null : C.toters || null, weevi: C.by && ME.code && C.by !== ME.code ? null : C.weevi || null };
       }
       // the links file against what this briefing shows
       var cfg = [], seenCfg = {};

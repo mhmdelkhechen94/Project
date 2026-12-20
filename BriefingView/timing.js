@@ -100,6 +100,28 @@
     b.imgSrc = empty(rec.imgSrc) || !pics(rec.imgSrc).join('') ? null : (typeof rec.imgSrc === 'string' ? rec.imgSrc : JSON.stringify(rec.imgSrc));
     return b;
   }
+  /* 4.62.6: Weevi refuses some records' picture as we write it ("Invalid file name in imgSrc", then 400 with no text,
+     Dec 20: MAR ROUKOUZ DEKWANEH, Ain Saadeh, Madine El Riadieh). Try the other ways the picture can be written, one by
+     one; whatever is accepted is still read back and compared (a lost picture = put back). */
+  function imgWays(rec) {
+    var v = rec.imgSrc, names = pics(v).filter(Boolean), out = [];
+    function add(x) { var k = JSON.stringify(x); if (!out.some(function (y) { return JSON.stringify(y) === k; })) out.push(x); }
+    add(asForm(rec).imgSrc); add(v);
+    if (names.length) { add(JSON.stringify(names)); add(names[0]); add(names); }
+    return out;
+  }
+  function imgShape(v) { return (Array.isArray(v) ? 'array' : typeof v) + ':' + String(typeof v === 'string' ? v : JSON.stringify(v)).replace(/https?:\/\/[^"\s]*/g, 'URL').slice(0, 60); }
+  async function post(job, rec, body) {
+    var b = W(), url = '/api/branches/UpdateBranch?submissionType=saveAndGoBack', ways = imgWays(rec), r = null;
+    for (var i = 0; i < ways.length; i++) {
+      body.imgSrc = ways[i];
+      r = await b.weeviApi(url, { method: 'POST', body: JSON.stringify(body) });
+      if (!(r.status === 400 && (i > 0 || /imgSrc/i.test(String(r.text || ''))))) break;
+      if (rec.imgSrc == null || i === ways.length - 1) break;
+    }
+    if (i > 0) log('time-zone-img-retry', { branch: job.branchName, zone: rec.title || rec.id, way: i, of: ways.length, status: r.status, shape: imgShape(rec.imgSrc) });
+    return r;
+  }
   // one city zone SET to its exact time, read back, every other field compared (anything else changed = put back)
   async function zoneSet(job, zid, want) {
     var b = W(), country = b.lsGet('ss-bk.countryId'), q = '&countryId=' + encodeURIComponent(country);
@@ -108,13 +130,7 @@
     if (Z0.branchId != null && Number(Z0.branchId) !== Number(job.branchId)) return { ok: false, bad: true, why: 'zone ' + (Z0.title || zid) + ' belongs to another branch' };
     if (Number(Z0.deliverySpan) === want) return { ok: true, same: true };
     var body = asForm(Z0); body.deliverySpan = want;
-    var r = await b.weeviApi('/api/branches/UpdateBranch?submissionType=saveAndGoBack', { method: 'POST', body: JSON.stringify(body) });
-    // 4.62.2: Weevi refused the picture as we wrote it ("Invalid file name in imgSrc", Dec 20 MAR ROUKOUZ DEKWANEH): send it exactly as Weevi gave it
-    if (r.status === 400 && /imgSrc/i.test(String(r.text || '')) && Z0.imgSrc != null) {
-      body.imgSrc = Z0.imgSrc;
-      r = await b.weeviApi('/api/branches/UpdateBranch?submissionType=saveAndGoBack', { method: 'POST', body: JSON.stringify(body) });
-      log('time-zone-img-retry', { branch: job.branchName, zone: Z0.title || zid, status: r.status });
-    }
+    var r = await post(job, Z0, body);
     if (r.status !== 200) return { ok: false, bad: r.status >= 400 && r.status < 500, why: 'Weevi answered ' + r.status + ' (zone ' + (Z0.title || zid) + ')' + (r.text ? ': ' + r.text : '') };
     var g1 = await b.weeviApi('/api/branches/getbyid?id=' + zid + q), Z1 = g1.json && g1.json.model;
     if (!Z1) return { ok: true, unchecked: true };
@@ -123,7 +139,7 @@
       return !same(f, Z0[f], Z1[f]);
     });
     if (changed.length) {
-      var rb = await b.weeviApi('/api/branches/UpdateBranch?submissionType=saveAndGoBack', { method: 'POST', body: JSON.stringify(asForm(Z0)) });
+      var rb = await post(job, Z0, asForm(Z0));
       log('time-zone-putback', { branch: job.branchName, zone: Z0.title || zid, changed: changed.slice(0, 6), restored: rb.status });
       return { ok: false, bad: true, why: 'saving zone ' + (Z0.title || zid) + ' also changed ' + changed.slice(0, 3).join(', ') + ' (put back)' };
     }
@@ -148,7 +164,32 @@
     if (!bs || !bs.ok) { await undo(); return { ok: false, why: 'Busy did not stick (' + ((bs && bs.why) || 'no answer') + ')' }; }
     var sv = await b.page('spanSave', { id: id }, 60000);
     if (sv && sv.clicked === false) { await undo(); return { ok: false, why: 'SAVE button not found' }; }
-    if (!sv || !sv.ok) { await b.page('spanClose', {}, 5000); return { ok: false, why: 'Weevi SAVE did not finish (slow)' }; }
+    if (!sv || !sv.ok) { await b.page('spanClose', {}, 5000); return { ok: false, why: 'Weevi SAVE did not finish' + (sv && /: /.test(sv.why || '') ? ' (' + String(sv.why).slice(17, 140) + ')' : ' (slow)') }; }
+    return { ok: true };
+  }
+
+  /* 4.62.6: Weevi's Location Settings SAVE hung for an hour on every PC (Dec 20, 3:15–4:17 PM and 6:00 PM) while saves
+     through Weevi's server kept working. Then Busy is SET through the server the same way as a zone: exact values
+     (Busy on/off, Busy minutes, delivery time), "Add/Remove time" always empty, read back, any other field changed = put back. */
+  async function busyApi(job, extra, span) {
+    var b = W(), id = Number(job.branchId), country = b.lsGet('ss-bk.countryId'), q = '&countryId=' + encodeURIComponent(country);
+    var g0 = await b.weeviApi('/api/branches/getbyid?id=' + id + q), B0 = g0.json && g0.json.model;
+    if (g0.status !== 200 || !B0 || Number(B0.id) !== id) return { ok: false, why: 'could not read the branch (' + g0.status + ')' };
+    var body = asForm(B0);
+    body.isRush = extra > 0; if (extra > 0) body.rushDeliverySpan = extra; body.deliverySpan = span; body.deliverySpanChanges = '';
+    var r = await post(job, B0, body);
+    if (r.status !== 200) return { ok: false, why: 'Weevi answered ' + r.status + (r.text ? ': ' + String(r.text).slice(0, 80) : '') };
+    var g1 = await b.weeviApi('/api/branches/getbyid?id=' + id + q), B1 = g1.json && g1.json.model;
+    if (!B1) return { ok: true, unchecked: true };
+    var changed = Object.keys(Object.assign({}, B0, B1)).filter(function (f) {
+      if (/^(isRush|rushDeliverySpan|deliverySpan|deliverySpanChanges)$/.test(f) || /^date|modified|timingdisplay|^publicname/i.test(f)) return false;
+      return !same(f, B0[f], B1[f]);
+    });
+    if (changed.length) {
+      var rb = await post(job, B0, asForm(B0));
+      log('time-busy-putback', { branch: job.branchName, changed: changed.slice(0, 6), restored: rb.status });
+      return { ok: false, why: 'the save also changed ' + changed.slice(0, 3).join(', ') + ' (put back)' };
+    }
     return { ok: true };
   }
 
@@ -273,6 +314,12 @@
       b.heartbeat();
       var bs = await busySet(job, extra, normal);
       busyHow = bs.ok ? 'form' : 'failed';
+      if (!bs.ok && !b.dry()) {                        // the form did not save: the same exact values through Weevi's server
+        var ba = await busyApi(job, extra, normal).catch(function (e) { return { ok: false, why: String(e && e.message || e) }; });
+        log('time-busy-server', { branch: job.branchName, busy: extra, formWhy: bs.why, ok: ba.ok, why: ba.why || '' });
+        if (ba.ok) { bs = ba; busyHow = 'server'; }
+        else bs.why += '; server: ' + ba.why;
+      }
       if (!bs.ok) errs.push('Busy: ' + bs.why);
       else log('span-saved', { branch: job.branchName, brand: String(job.brand || ''), busy: extra, span: normal, engine: 'timing' });
     }

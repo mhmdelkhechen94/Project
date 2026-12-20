@@ -54,7 +54,8 @@ function runScenario(sc, verbose) {
           if (snap.ch) Object.keys(zones).forEach((k) => { zones[k].deliverySpan += snap.ch; });   // Weevi: added to EVERY zone
         });
       } else if (zones[id]) {
-        if (sc.imgZone === id && JSON.stringify(body.imgSrc) !== JSON.stringify(zones[id].imgSrc)) return { status: 400, body: '{"message":"Invalid file name in imgSrc"}' };
+        // like Weevi on Dec 20: the picture as a list of objects = "Invalid file name"; as-is = 400 with no text; only the names as text are taken
+        if (sc.imgZone === id && body.imgSrc !== '["zone-pic.png"]') return { status: 400, body: typeof body.imgSrc === 'string' && /\{/.test(body.imgSrc) ? '{"message":"Invalid file name in imgSrc"}' : '' };
         const v = Number(body.deliverySpan);
         if (body.phone === undefined) delete zones[id].phone; else zones[id].phone = body.phone;   // the record as sent (a put-back restores it)
         if (sc.zoneSideEffect && sc.zoneSideEffect.indexOf(id) >= 0 && v !== zones[id].deliverySpan) zones[id].phone = 'changed by Weevi';   // the put-back save (old time) does not do it
@@ -79,7 +80,7 @@ function runScenario(sc, verbose) {
       if (cmd === 'spanOpen') { land(); form = { busy: branch.isRush, rush: branch.rushDeliverySpan, span: branch.deliverySpan, changes: '' }; return { ok: true, id: String(B.id), d: 0, h: 0, m: branch.deliverySpan, busy: branch.isRush, bd: 0, bh: 0, bm: branch.rushDeliverySpan, changes: '' }; }
       if (cmd === 'busySet') { if (!form) return { ok: false, why: 'no-form' }; form.busy = !!p.busy; if (p.busy && p.bm != null) form.rush = (p.bd || 0) * 1440 + (p.bh || 0) * 60 + p.bm; form.changes = p.changes == null ? '' : String(p.changes); return { ok: true }; }
       if (cmd === 'spanSet') { if (!form) return { ok: false, why: 'no-form' }; form.span = p.d * 1440 + p.h * 60 + p.m; return { ok: true }; }
-      if (cmd === 'spanSave') { if (!form) return { ok: false, why: 'no-form' }; saveRecord({ id: B.id, isRush: form.busy, rushDeliverySpan: form.rush, deliverySpan: form.span, deliverySpanChanges: form.changes }); form = null; return { ok: true, clicked: true }; }
+      if (cmd === 'spanSave') { if (!form) return { ok: false, why: 'no-form' }; if (sc.formSaveFails && at(now) < sc.formSaveFails) return { ok: false, why: 'form-still-open', clicked: true }; saveRecord({ id: B.id, isRush: form.busy, rushDeliverySpan: form.rush, deliverySpan: form.span, deliverySpanChanges: form.changes }); form = null; return { ok: true, clicked: true }; }
       if (cmd === 'spanClose') { form = null; return { ok: true }; }
       return { ok: false, why: 'unknown' };
     }
@@ -192,6 +193,8 @@ const SCEN = [
     timeline: [{ at: 5, want: 'normal', plus: 20 }, { at: 60, want: 'normal', plus: 0 }], minutes: 110 },
   { name: 'Dec 20: zone with a picture Weevi refuses as we write it ("Invalid file name in imgSrc"): sent again as Weevi gave it, set', exact: true, branch: DD, start: {}, lag: 1, imgZone: 5003,
     timeline: [{ at: 5, want: 55 }, { at: 60, want: 'normal' }], minutes: 110 },
+  { name: 'Dec 20 3:15 PM: Weevi\'s Location Settings SAVE hangs for 60 min: Busy set through Weevi\'s server instead (exact), zones as usual', exact: true, branch: DD, start: {}, lag: 1, formSaveFails: 60,
+    timeline: [{ at: 5, want: 55 }, { at: 30, want: 70 }, { at: 90, want: 'normal' }], minutes: 140 },
   { name: 'Editor switch "exact zone times" OFF (old setting): still exact, Weevi very slow (35 min late)', exact: false, branch: DD, start: {}, lag: 35, timeline: UPDOWN, minutes: 320 }
 ];
 

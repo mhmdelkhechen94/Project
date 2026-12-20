@@ -256,7 +256,11 @@
     save.click();
     // Weevi can take long when "Add/Remove time for all related zones" has minutes: wait up to 45 s
     for (var i = 0; i < 300 && formBranch(); i++) await sleep(150);
-    return formBranch() ? { ok: false, why: 'form-still-open', clicked: true } : { ok: true, clicked: true };
+    if (!formBranch()) return { ok: true, clicked: true };
+    // 4.62.6: what Weevi shows on the screen (a red message / toast), so the log says WHY it did not save
+    var msg = Array.prototype.filter.call(document.querySelectorAll('.toast, .toast-message, .alert-danger, .text-danger, .has-error, .help-block, [class*="error"]'), onScreen)
+      .map(function (e) { return (e.textContent || '').replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' | ').slice(0, 160);
+    return { ok: false, why: 'form-still-open' + (msg ? ': ' + msg : ''), clicked: true };
   }
   async function spanClose() {
     if (!formBranch()) return { ok: true };
