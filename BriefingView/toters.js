@@ -1038,7 +1038,7 @@
   try {
     chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       if (msg && msg.type === 'bxvPing') {                    // 4.45.1 tab health check from the extension
-        try { sendResponse({ ok: true, sys: 'toters', busy: !!jobBusyAny(), wait: agentWait, beat: beat, signedIn: totersSignedIn(), task: running }); } catch (e) {}
+        try { sendResponse({ ok: true, sys: 'toters', busy: !!jobBusyAny(), items: !!jobBusyAny(), wait: agentWait, beat: beat, signedIn: totersSignedIn(), task: running }); } catch (e) {}
         return;
       }
       if (!msg || msg.type !== 'totersTask') return;          // other messages (the checker's bxvScan) are answered by their own script

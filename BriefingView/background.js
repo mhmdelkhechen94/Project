@@ -720,6 +720,31 @@ function tabHealth() {
     });
   });
 }
+/* 4.63.1: "is the Toters / Weevi tab still working on an items job?" for the auto queues of the briefing pages.
+   A job that takes longer than 4 min keeps its turn while the tab is still doing something (or waits for an
+   agent on purpose), so the next job can no longer replace it halfway. A tab that did nothing for 8 min is
+   "stuck" (the same rule as the tab health check) and is not waited for. */
+chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+  if (!msg || msg.type !== 'tabWork' || !sender || sender.id !== chrome.runtime.id) return;
+  var S = HEALTH_SYS[msg.sys], st = sess();
+  if (!S || !st) { sendResponse({ ok: false }); return; }
+  var done = false, reply = function (o) { if (!done) { done = true; try { sendResponse(o); } catch (e) {} } };
+  if (S.opening()) { reply({ ok: true, working: true, why: 'opening' }); return true; }
+  st.get([S.idKey], function (r) {
+    var id = r && r[S.idKey];
+    if (chrome.runtime.lastError || !id) return reply({ ok: true, working: false, why: 'no tab' });
+    var timer = setTimeout(function () { reply({ ok: true, working: false, why: 'no answer' }); }, HEALTH_PING_MS);
+    chrome.tabs.sendMessage(id, { type: 'bxvPing' }, function (rep) {
+      clearTimeout(timer);
+      if (chrome.runtime.lastError || !rep || !rep.ok) return reply({ ok: true, working: false, why: 'no answer' });
+      var items = rep.items != null ? rep.items : rep.busy, idle = rep.beat ? Date.now() - rep.beat : 0;
+      if (!items) return reply({ ok: true, working: false, why: 'idle' });
+      if (!rep.wait && idle > HEALTH_STUCK_MS) return reply({ ok: true, working: false, why: 'stuck' });
+      reply({ ok: true, working: true, why: rep.wait ? 'waiting for agent' : 'working', idle: idle });
+    });
+  });
+  return true;
+});
 function healthBad(sys, tab, why) {
   var s = healthStrike[sys];
   if (!s || s.tab !== tab.id || s.why === 'still loading') s = healthStrike[sys] = { n: 0, tab: tab.id, why: why, since: Date.now() };

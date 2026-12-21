@@ -704,7 +704,7 @@
   try {
     chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       if (msg && msg.type === 'bxvPing') {                    // 4.45.1 tab health check from the extension
-        try { sendResponse({ ok: true, sys: 'weevi', busy: !!(itemBusy || spanBusy), wait: agentWait, beat: itemBusy ? itemBeat : beat, signedIn: weeviSignedIn(), task: running }); } catch (e) {}
+        try { sendResponse({ ok: true, sys: 'weevi', busy: !!(itemBusy || spanBusy), items: !!itemBusy, wait: agentWait, beat: itemBusy ? itemBeat : beat, signedIn: weeviSignedIn(), task: running }); } catch (e) {}
         return;
       }
       if (!msg || (msg.type !== 'weeviTask' && msg.type !== 'weeviSpanPoke')) return;   // other messages (the checker's bxvScan) are answered by their own script

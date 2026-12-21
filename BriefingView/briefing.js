@@ -2339,6 +2339,20 @@
      branch's (slow) Toters job. Now a Weevi job starts as soon as the Weevi tab is free, and the same for
      Toters. Each tab still does one job at a time (a second task would replace the running one). */
   var AUTO_LOCKS = { T: 'bxv-autolock-t', W: 'bxv-autolock-w' }, SYS_NAME = { T: 'Toters', W: 'Weevi' };
+  /* 4.63.1: when a job's 4 min are over, the tab is asked first: still working (or waiting for an agent)
+     = the job keeps its turn for 1 more min, and so on. Only a finished, stuck (8 min with nothing done)
+     or closed tab frees the turn. Never longer than 45 min in all. */
+  var AUTO_EXTEND_MS = 60000, AUTO_MAX_MS = 45 * 60000, SYS_TAB = { T: 'toters', W: 'weevi' };
+  function askTabWork(list, cb) {
+    var res = {}, left = list.length;
+    if (!left) return cb(res);
+    list.forEach(function (s) {
+      var fin = false, end = function (v) { if (fin) return; fin = true; res[s] = v; if (--left === 0) cb(res); };
+      setTimeout(function () { end(null); }, 20000);
+      try { chrome.runtime.sendMessage({ type: 'tabWork', sys: SYS_TAB[s] }, function (r) { end(chrome.runtime.lastError ? null : r); }); }
+      catch (e) { end(null); }
+    });
+  }
   function autoTick() {
     if (!extOk || !realAuto()) { if (!realAuto()) paintAutoPill(''); return; }
     oldTick();
@@ -2368,7 +2382,21 @@
     try {
       chrome.storage.local.get([AUTO_LOCKS.T, AUTO_LOCKS.W, 'bxv-autolock'], function (r) {
         if (chrome.runtime.lastError) return;
+        var t0 = Date.now(), ask = ['T', 'W'].filter(function (s) {
+          var L = r && r[AUTO_LOCKS[s]];
+          return L && L.page === AUTO_PAGE && L.until <= t0 && t0 - (L.start || L.until - AUTO_STEP_MS) < AUTO_MAX_MS &&
+            (L.hks || []).some(function (h) { return pend[s][h]; });
+        });
+        askTabWork(ask, function (work) {
         var t = Date.now(), free = {}, texts = [], old = r && r['bxv-autolock'];
+        ask.forEach(function (s) {
+          var L = r[AUTO_LOCKS[s]], w = work[s];
+          if (!w || !w.working) { LOG('auto-turn-free', { sys: SYS_NAME[s], why: w ? w.why : 'no answer', text: L.text, min: Math.round((t - (L.start || t)) / 60000) }); return; }
+          L.until = t + AUTO_EXTEND_MS;                      // still working: keep the turn
+          if (!L.start) L.start = t - AUTO_STEP_MS;
+          if (!L.said) { L.said = 1; LOG('auto-turn-kept', { sys: SYS_NAME[s], why: w.why, text: L.text }); }   // once per job
+          var o2 = {}; o2[AUTO_LOCKS[s]] = L; chrome.storage.local.set(o2);
+        });
         // the one lock of a briefing tab still on the old version (just after an update): respect it until it ends
         if (old && old.until > t) { paintAutoPill('🤖 Auto ON · busy in another briefing tab', true); return; }
         ['T', 'W'].forEach(function (s) {
@@ -2382,8 +2410,8 @@
           if (!free.T || !free.W) { paintAutoPill('🤖 Auto ON · ' + texts.join(' · '), true); return; }
           var ftext = (fix.mode === 'off' ? 'check: turning OFF ' : 'check: turning ON ') + fix.ids.length + ' at ' + fix.b.name;
           var fo = {};
-          if (fix.T) fo[AUTO_LOCKS.T] = { page: AUTO_PAGE, until: t + AUTO_STEP_MS, hks: fix.T.hks.slice(), text: ftext };
-          if (fix.Wt) fo[AUTO_LOCKS.W] = { page: AUTO_PAGE, until: t + AUTO_STEP_MS, hks: fix.Wt.hks.slice(), text: ftext };
+          if (fix.T) fo[AUTO_LOCKS.T] = { page: AUTO_PAGE, start: t, until: t + AUTO_STEP_MS, hks: fix.T.hks.slice(), text: ftext };
+          if (fix.Wt) fo[AUTO_LOCKS.W] = { page: AUTO_PAGE, start: t, until: t + AUTO_STEP_MS, hks: fix.Wt.hks.slice(), text: ftext };
           chrome.storage.local.set(fo, function () {
             if (chrome.runtime.lastError) return;
             var day = new Date().toDateString();
@@ -2404,7 +2432,7 @@
         var go = ['T', 'W'].filter(function (s) { return free[s] && jobs[s]; });
         if (!go.length) { paintAutoPill('🤖 Auto ON · ' + (texts.length ? texts.join(' · ') : 'nothing waiting'), texts.length > 0); return; }
         var o = {};
-        go.forEach(function (s) { o[AUTO_LOCKS[s]] = { page: AUTO_PAGE, until: t + AUTO_STEP_MS, hks: jobs[s].rows.map(function (x) { return x.hk; }), text: jobText(jobs[s]) }; });
+        go.forEach(function (s) { o[AUTO_LOCKS[s]] = { page: AUTO_PAGE, start: t, until: t + AUTO_STEP_MS, hks: jobs[s].rows.map(function (x) { return x.hk; }), text: jobText(jobs[s]) }; });
         chrome.storage.local.set(o, function () {
           if (chrome.runtime.lastError) return;
           go.forEach(function (s) {
@@ -2417,6 +2445,7 @@
           });
           store('bxv-autotried', autoTried);
           paintAutoPill('🤖 Auto ON · ' + texts.join(' · '), true);
+        });
         });
       });
     } catch (e) { /* extension reloading */ }

@@ -1,7 +1,12 @@
-BRIEFING VIEW 4.63.0 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.63.1 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
-THIS ZIP (4.63.0, Dec 21 2026)
+THIS ZIP (4.63.1, Dec 21 2026)
+- Auto PC: a long Toters / Weevi job is never interrupted by the next one. After 4 min the tab is asked:
+  still working (or waiting for an agent) = the job keeps its turn. Only a finished, stuck (8 min with
+  nothing done) or closed tab lets the next job start. At most 45 min per job.
+
+4.63.0 (Dec 21 2026)
 - Auto PC: Toters and Weevi now each have their own queue. A branch that needs only Weevi no longer
   waits for another branch's Toters job (and the other way round). Each tab still does one job at a time.
 - Update_BriefingView.bat: refuses a broken / incomplete zip, stops if the backup cannot be saved, and
@@ -357,3 +362,4 @@ IF SOMETHING IS WRONG
 4.62.5 - Fix: a card with its own posted time showed e.g. 300 MIN instead of 30 (4.62.4). Full test of today's changes: own + linked added, DD +5, picture zone, delays.js for RD / DD / BT.
 4.62.6 - When Weevi's Location Settings SAVE hangs (Dec 20, 3:15-4:17 PM on every PC), Busy is set through Weevi's server instead (exact values, read back, anything else changed = put back); the log now says what Weevi showed on screen. Zones with a picture Weevi refuses: more ways to send the picture are tried. Health: the 10-min Toters / Weevi check runs only on the brand's auto PC, and "Toters not open" only counts from that PC (it showed for RD while Toters was open).
 4.63.0 - Separate Toters / Weevi queues on the auto PC (a Weevi-only branch no longer waits for another branch's Toters job). Safer update script (broken zip refused, auto undo on a failed copy). One log writer (no lost log lines). Short email task command. Health check name matching = helpers. Report Raised bar. Duplicate Health styling merged. Test notes updated.
+4.63.1 - A long auto job keeps its turn while the Toters / Weevi tab is still working (no more interruption after 4 min); stuck / finished / closed tab frees it; 45 min cap.
