@@ -1,7 +1,19 @@
-BRIEFING VIEW 4.62.6 - INSTALL / UPDATE / DAILY USE
+BRIEFING VIEW 4.63.0 - INSTALL / UPDATE / DAILY USE
 ===================================================
 
-THIS ZIP (4.48.0, Dec 16 2026)
+THIS ZIP (4.63.0, Dec 21 2026)
+- Auto PC: Toters and Weevi now each have their own queue. A branch that needs only Weevi no longer
+  waits for another branch's Toters job (and the other way round). Each tab still does one job at a time.
+- Update_BriefingView.bat: refuses a broken / incomplete zip, stops if the backup cannot be saved, and
+  puts the old files back by itself if a copy fails halfway. Rollback also restores folders.
+- Step log: one writer (the background) for all logs, so two tabs no longer overwrite each other's lines.
+- Email setup: the scheduled task command is short now (a long shared-drive path made Windows refuse
+  it). Run Setup_Briefing_Email.bat (and "logs" on the manager PC) once again to use it; old tasks keep working.
+- Health check: names are matched the same way the helpers match them (accents, quotes, emojis).
+- Monthly report: the "Raised" column now shows its bar. Health page styling tidied (looks the same).
+- HOW_TO_TEST.txt brought up to date.
+
+4.48.0 (Dec 16 2026)
 - NEW: nightly step logs by email, sent from the MANAGER'S PC (not a working PC).
   1. Links editor > Email tab > "Nightly step logs (00:20)": tick it, type your address, Save.
   2. On YOUR PC (Outlook desktop open, shared drive reachable), run ONCE from the Briefing View
@@ -344,3 +356,4 @@ IF SOMETHING IS WRONG
 4.62.4 - Own time + linked time are ADDED (like the Operations hub): DD Achrafieh posts 50 (+15) and RD BDC1 is +15 -> card 65, Weevi 70 (Busy +30), hub +30.
 4.62.5 - Fix: a card with its own posted time showed e.g. 300 MIN instead of 30 (4.62.4). Full test of today's changes: own + linked added, DD +5, picture zone, delays.js for RD / DD / BT.
 4.62.6 - When Weevi's Location Settings SAVE hangs (Dec 20, 3:15-4:17 PM on every PC), Busy is set through Weevi's server instead (exact values, read back, anything else changed = put back); the log now says what Weevi showed on screen. Zones with a picture Weevi refuses: more ways to send the picture are tried. Health: the 10-min Toters / Weevi check runs only on the brand's auto PC, and "Toters not open" only counts from that PC (it showed for RD while Toters was open).
+4.63.0 - Separate Toters / Weevi queues on the auto PC (a Weevi-only branch no longer waits for another branch's Toters job). Safer update script (broken zip refused, auto undo on a failed copy). One log writer (no lost log lines). Short email task command. Health check name matching = helpers. Report Raised bar. Duplicate Health styling merged. Test notes updated.

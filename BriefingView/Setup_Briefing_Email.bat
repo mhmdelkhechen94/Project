@@ -59,8 +59,16 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+rem 4.63.0: the script's place is kept in a small file next to the starter, so the task command stays short
+rem (Windows refuses a scheduled task command over 261 characters: a long shared-drive path broke it)
+> "%LOCALDIR%\BriefingView_Email_Path.txt" echo %UHERE%\Send_Briefing_Email.ps1
+if errorlevel 1 (
+  echo  Could not write BriefingView_Email_Path.txt in %LOCALDIR%.
+  pause
+  exit /b 1
+)
 if /i "%~1"=="logs" goto :logs
-schtasks /Create /TN "BriefingView Email" /SC MINUTE /MO 1 /TR "wscript.exe //B \"%LOCALDIR%\BriefingView_Email_Hidden.vbs\" \"%UHERE%\Send_Briefing_Email.ps1\"" /F
+schtasks /Create /TN "BriefingView Email" /SC MINUTE /MO 1 /TR "wscript.exe //B \"%LOCALDIR%\BriefingView_Email_Hidden.vbs\"" /F
 if errorlevel 1 (
   echo.
   echo  Could not create the scheduled task. Ask IT to allow scheduled tasks for this Windows user.
@@ -87,7 +95,7 @@ exit /b 0
 
 :logs
 rem ---- the nightly step logs email (manager's PC). The PC only needs Outlook and the shared drive. ----
-schtasks /Create /TN "BriefingView Logs Email" /SC MINUTE /MO 1 /TR "wscript.exe //B \"%LOCALDIR%\BriefingView_Email_Hidden.vbs\" \"%UHERE%\Send_Briefing_Email.ps1\" -LogsOnly" /F
+schtasks /Create /TN "BriefingView Logs Email" /SC MINUTE /MO 1 /TR "wscript.exe //B \"%LOCALDIR%\BriefingView_Email_Hidden.vbs\" -LogsOnly" /F
 if errorlevel 1 (
   echo.
   echo  Could not create the scheduled task. Ask IT to allow scheduled tasks for this Windows user.

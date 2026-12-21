@@ -58,6 +58,16 @@
   }
   function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   function key(s) { return norm(s).toLowerCase(); }
+  /* 4.63.0: names are matched the SAME way the helpers match them when they turn items off/on
+     (toters.js key / weevi.js key): emojis and curly quotes ignored on Toters; accents, quotes and signs
+     ignored on Weevi. Before, the check compared plain lowercase names, so an item the helper found
+     ("Éclair" = "Eclair") showed as "not found" in the check. Same as checker.js; the plain key is still tried for checks from PCs on an older version. */
+  function tkey(s) { return norm(String(s == null ? '' : s).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, '')).replace(/[\u2018\u2019\u02BC`´]/g, "'").toLowerCase(); }
+  function fold(s) { s = String(s == null ? '' : s); try { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { return s; } }
+  function wkey(s) {
+    return norm(fold(s)).toLowerCase().replace(/[‘’ʼ`´]/g, "'").replace(/'n'/g, ' n ')
+      .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
   /* The briefing system replaces the word "red" with a colour code: "Alfredo" arrives as "Alf#00305bo",
      "Quinoa (Red and White)" as "Quinoa (#00305b and White)". Put the word back (view, links and checks).
      At the start of a word it becomes "Red", inside a word "red". */
@@ -1571,17 +1581,19 @@
     function tState(it) {                                   // 1 on, 0 off, -1 hidden, null unknown
       if (!ts) return null;
       if (it.mod) {
-        var m = ts.mods[[it.name, it.mod.group, it.mod.option].map(function (v) { return norm(v).toLowerCase(); }).join('|')];
+        var mk = [it.name, it.mod.group, it.mod.option], m = ts.mods[mk.map(tkey).join('|')];
+        if (m === undefined) m = ts.mods[mk.map(key).join('|')];
         return m === 'on' ? 1 : m === 'off' ? 0 : m === 'hidden' ? -1 : null;
       }
-      var v = ts.items[norm(it.name).toLowerCase()];
+      var v = ts.items[tkey(it.name)];
+      if (v === undefined) v = ts.items[key(it.name)];
       return v === undefined ? null : v;
     }
     function wItemState(it) {                               // Weevi product: 0 = sold out here
       if (!W || !W.products || !wName) return null;
       var ns = [].concat(names[it.name] || it.name), seen = null;
       for (var i = 0; i < ns.length; i++) {
-        var p = W.products[key(ns[i])];
+        var p = W.products[wkey(ns[i])] || W.products[key(ns[i])];
         if (!p) continue;
         if (p.na.indexOf(wName) >= 0) return -1;            // not sold at this branch (on purpose)
         seen = p.so.indexOf(wName) >= 0 ? 0 : 1;
@@ -1591,7 +1603,7 @@
     }
     function wOptState(n) {
       if (!W || !W.options || !wName) return null;
-      var o = W.options[key(n)];
+      var o = W.options[wkey(n)] || W.options[key(n)];
       return o ? (o.indexOf(wName) >= 0 ? 0 : 1) : null;
     }
     function label(it) { return it.mod ? it.mod.option + ' (in ' + it.name + ')' : it.name; }
@@ -2265,11 +2277,11 @@
     return list.length + opts.length ? { W: W, br: br, list: list, opts: opts } : null;
   }
   // Several rows of one branch in ONE Toters task and ONE Weevi task ("Turn off all")
-  function runBulk(b, mode, rows, autoRun) {
+  function runBulk(b, mode, rows, autoRun, only) {          // only: 'T' / 'W' = that system only (auto queues)
     var T = null, Wt = null, tSeen = {}, wSeen = {}, oSeen = {};
     rows.forEach(function (r) {
       var miss = r.missing || [];
-      if (!miss.length || miss.indexOf('Toters') >= 0) {
+      if (only !== 'W' && (!miss.length || miss.indexOf('Toters') >= 0)) {
         var tt = totersTaskItems(b, r.o.name, mode);
         if (tt) {
           T = T || { st: tt.st, items: [], hks: [], names: [] };
@@ -2280,7 +2292,7 @@
           T.hks.push(r.hk); T.names.push(r.o.name);
         }
       }
-      if (!miss.length || miss.indexOf('Weevi') >= 0) {
+      if (only !== 'T' && (!miss.length || miss.indexOf('Weevi') >= 0)) {
         var ww = weeviTaskLists(b, r.o.name, mode);
         if (ww) {
           Wt = Wt || { W: ww.W, br: ww.br, list: [], opts: [], hks: [], names: [] };
@@ -2307,10 +2319,10 @@
   }
   /* ---------- Automatic run: the chosen PC turns items off / on by itself ----------
      Only on the PC chosen in the editor ("autoRunPc") and only for a brand whose
-     "Auto turn off / on" switch is ON. One branch at a time (one Toters + one
-     Weevi task), shared by all briefing tabs of this PC through a lock. A row
+     "Auto turn off / on" switch is ON. One job at a time PER SYSTEM (Toters queue and Weevi
+     queue, 4.63.0), shared by all briefing tabs of this PC through a lock each. A row
      that did not finish is left to the agents (To do bar) and tried again in 20 min. */
-  var AUTO_LOCK = 'bxv-autolock', AUTO_STEP_MS = 4 * 60000, AUTO_RETRY_MS = 10 * 60000;   // a failed auto job is tried again after 10 min
+  var AUTO_STEP_MS = 4 * 60000, AUTO_RETRY_MS = 10 * 60000;   // a failed auto job is tried again after 10 min
   var AUTO_PAGE = PAGE_KEY + '-' + Math.random().toString(36).slice(2, 8);
   var autoTried = load('bxv-autotried', {}) || {};
   var autoPill = null;
@@ -2322,41 +2334,56 @@
     autoPill.textContent = text || '';
     autoPill.classList.toggle('busy', !!busy);
   }
+  /* 4.63.0: Toters and Weevi each have their OWN queue. Before, one lock covered both: the next branch started
+     only when the last one was done on Toters AND Weevi, so a branch that needed only Weevi waited for another
+     branch's (slow) Toters job. Now a Weevi job starts as soon as the Weevi tab is free, and the same for
+     Toters. Each tab still does one job at a time (a second task would replace the running one). */
+  var AUTO_LOCKS = { T: 'bxv-autolock-t', W: 'bxv-autolock-w' }, SYS_NAME = { T: 'Toters', W: 'Weevi' };
   function autoTick() {
     if (!extOk || !realAuto()) { if (!realAuto()) paintAutoPill(''); return; }
     oldTick();
     if (!autoOn()) { paintAutoPill(''); return; }
     var now = Date.now();
     Object.keys(autoTried).forEach(function (k) { if (autoTried[k] < now - AUTO_RETRY_MS) delete autoTried[k]; });
-    var pend = {}, job = null;
+    var pend = { T: {}, W: {} }, jobs = { T: null, W: null };
     seen86(now);
     branches.forEach(function (b) {
       if (!autoBrandOn(b)) return;
       ['off', 'on'].forEach(function (mode) {
         var rows = pendingRows(b, mode);
-        rows.forEach(function (r) { pend[r.hk] = 1; });
-        if (job) return;
-        rows = rows.filter(function (r) { return !autoTried[mode + '|' + r.hk]; });
-        if (rows.length) job = { b: b, mode: mode, rows: rows };
+        ['T', 'W'].forEach(function (s) {
+          var mine = rows.filter(function (r) { return (r.missing || []).indexOf(SYS_NAME[s]) >= 0; });
+          mine.forEach(function (r) { pend[s][r.hk] = 1; });
+          if (jobs[s]) return;
+          mine = mine.filter(function (r) { return !autoTried[mode + '|' + s + '|' + r.hk]; });
+          if (mine.length) jobs[s] = { b: b, mode: mode, rows: mine, sys: s };
+        });
       });
     });
     // Toters / Weevi check problems of this PC's brands: fixed when no turn off / on is waiting
-    chkList().forEach(function (c) { var b = branchByName(c.branch); if (b && autoBrandOn(b)) pend['chk|' + c.id] = 1; });
+    chkList().forEach(function (c) { var b = branchByName(c.branch); if (b && autoBrandOn(b)) pend[c.sys === 'Toters' ? 'T' : 'W']['chk|' + c.id] = 1; });
     var fix = fixJob(now);                                  // always: it also keeps the 5 min wait counting
-    if (job) fix = null;
+    if (jobs.T || jobs.W) fix = null;
+    function jobText(j) { return SYS_NAME[j.sys] + ' ' + (j.mode === 'off' ? 'turning OFF ' : 'turning ON ') + j.rows.length + ' at ' + j.b.name; }
     try {
-      chrome.storage.local.get([AUTO_LOCK], function (r) {
+      chrome.storage.local.get([AUTO_LOCKS.T, AUTO_LOCKS.W, 'bxv-autolock'], function (r) {
         if (chrome.runtime.lastError) return;
-        var L = r && r[AUTO_LOCK], t = Date.now();
-        var busy = L && L.until > t;
-        if (busy && L.page !== AUTO_PAGE) { paintAutoPill('🤖 Auto ON · busy in another briefing tab', true); return; }
-        if (busy && L.page === AUTO_PAGE) {
-          if ((L.hks || []).some(function (h) { return pend[h]; })) { paintAutoPill('🤖 Auto ON · ' + L.text, true); return; }
-          chrome.storage.local.remove(AUTO_LOCK);           // finished: free it for the next branch
-        }
-        if (!job && fix) {
+        var t = Date.now(), free = {}, texts = [], old = r && r['bxv-autolock'];
+        // the one lock of a briefing tab still on the old version (just after an update): respect it until it ends
+        if (old && old.until > t) { paintAutoPill('🤖 Auto ON · busy in another briefing tab', true); return; }
+        ['T', 'W'].forEach(function (s) {
+          var L = r && r[AUTO_LOCKS[s]], busy = L && L.until > t;
+          if (busy && L.page !== AUTO_PAGE) { texts.push(SYS_NAME[s] + ' busy in another briefing tab'); return; }
+          if (busy && (L.hks || []).some(function (h) { return pend[s][h]; })) { texts.push(L.text); return; }
+          if (L) chrome.storage.local.remove(AUTO_LOCKS[s]);   // finished (or too old): free it for the next branch
+          free[s] = true;
+        });
+        if (fix) {                                          // a check fix uses both tabs: only when both are free
+          if (!free.T || !free.W) { paintAutoPill('🤖 Auto ON · ' + texts.join(' · '), true); return; }
           var ftext = (fix.mode === 'off' ? 'check: turning OFF ' : 'check: turning ON ') + fix.ids.length + ' at ' + fix.b.name;
-          var fo = {}; fo[AUTO_LOCK] = { page: AUTO_PAGE, until: t + AUTO_STEP_MS, hks: fix.ids.map(function (id) { return 'chk|' + id; }), text: ftext };
+          var fo = {};
+          if (fix.T) fo[AUTO_LOCKS.T] = { page: AUTO_PAGE, until: t + AUTO_STEP_MS, hks: fix.T.hks.slice(), text: ftext };
+          if (fix.Wt) fo[AUTO_LOCKS.W] = { page: AUTO_PAGE, until: t + AUTO_STEP_MS, hks: fix.Wt.hks.slice(), text: ftext };
           chrome.storage.local.set(fo, function () {
             if (chrome.runtime.lastError) return;
             var day = new Date().toDateString();
@@ -2374,17 +2401,22 @@
           });
           return;
         }
-        if (!job) { paintAutoPill('🤖 Auto ON · nothing waiting'); return; }
-        var text = (job.mode === 'off' ? 'turning OFF ' : 'turning ON ') + job.rows.length + ' at ' + job.b.name;
-        var o = {}; o[AUTO_LOCK] = { page: AUTO_PAGE, until: t + AUTO_STEP_MS, hks: job.rows.map(function (x) { return x.hk; }), text: text };
+        var go = ['T', 'W'].filter(function (s) { return free[s] && jobs[s]; });
+        if (!go.length) { paintAutoPill('🤖 Auto ON · ' + (texts.length ? texts.join(' · ') : 'nothing waiting'), texts.length > 0); return; }
+        var o = {};
+        go.forEach(function (s) { o[AUTO_LOCKS[s]] = { page: AUTO_PAGE, until: t + AUTO_STEP_MS, hks: jobs[s].rows.map(function (x) { return x.hk; }), text: jobText(jobs[s]) }; });
         chrome.storage.local.set(o, function () {
           if (chrome.runtime.lastError) return;
-          job.rows.forEach(function (x) { autoTried[job.mode + '|' + x.hk] = t; });
+          go.forEach(function (s) {
+            var j = jobs[s];
+            j.rows.forEach(function (x) { autoTried[j.mode + '|' + s + '|' + x.hk] = t; });
+            LOG('auto-run', { branch: j.b.name, mode: j.mode, sys: SYS_NAME[s], n: j.rows.length,
+              rows: j.rows.map(function (x) { return x.o.name + (x.o.time ? ' @' + x.o.time : '') + ' · ' + (x.missing || []).join('+'); }) });
+            runBulk(j.b, j.mode, j.rows, true, s);
+            texts.push(jobText(j));
+          });
           store('bxv-autotried', autoTried);
-          LOG('auto-run', { branch: job.b.name, mode: job.mode, n: job.rows.length,
-            rows: job.rows.map(function (x) { return x.o.name + (x.o.time ? ' @' + x.o.time : '') + ' · ' + (x.missing || []).join('+'); }) });
-          runBulk(job.b, job.mode, job.rows, true);
-          paintAutoPill('🤖 Auto ON · ' + text, true);
+          paintAutoPill('🤖 Auto ON · ' + texts.join(' · '), true);
         });
       });
     } catch (e) { /* extension reloading */ }

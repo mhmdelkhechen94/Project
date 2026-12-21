@@ -96,7 +96,7 @@
     draw();
     return wrap;
   }
-  function bar(v, max, red) { var s = el('span'); s.appendChild(document.createTextNode(String(v))); var b = el('span', 'bar' + (red ? ' r' : '')); b.style.width = (max ? Math.max(2, Math.round(60 * num(v) / max)) : 0) + 'px'; s.appendChild(b); return s; }
+  function bar(v, max, red, label) { var s = el('span'); s.appendChild(document.createTextNode(String(label == null ? v : label))); var b = el('span', 'bar' + (red ? ' r' : '')); b.style.width = (max ? Math.max(2, Math.round(60 * num(v) / max)) : 0) + 'px'; s.appendChild(b); return s; }
   function kpi(l, v, d) { var k = el('div', 'kpi'); k.appendChild(el('div', 'l', l)); k.appendChild(el('div', 'v', v)); if (d) k.appendChild(el('div', 'd', d)); return k; }
   function card(title, note) { var c = el('section', 'card'); c.appendChild(el('h2', null, title)); if (note) c.appendChild(el('p', 'note', note)); return c; }
 
@@ -137,7 +137,7 @@
     var c2 = card('Branches', 'Who had the most items off and the most delivery-time raises. Click a column to sort.');
     c2.appendChild(table([{ h: 'Branch' }, { h: '86', n: 1 }, { h: 'Hours off', n: 1 }, { h: 'Handled', n: 1 }, { h: 'Raises', n: 1 }, { h: 'Raised', n: 1 }, { h: 'Max', n: 1 }, { h: 'Fixed', n: 1 }, { h: 'Failed', n: 1 }],
       names.map(function (n) { var b = S.br[n], m = median(b.meds);
-        return [{ v: n }, { v: b.n86 }, { v: r1(b.offH), node: bar(r1(b.offH), maxB) }, { v: m == null ? -1 : m, t: m == null ? '–' : m + ' min' }, { v: b.raises }, { v: b.raisedMin, node: bar(hrs(b.raisedMin) + ' h', 0) }, { v: b.maxBusy, t: b.maxBusy ? '+' + b.maxBusy : '–' }, { v: b.fix, t: b.fix || '–' }, { v: b.fail, node: b.fail ? el('span', 'pill red', String(b.fail)) : document.createTextNode('–') }]; }),
+        return [{ v: n }, { v: b.n86 }, { v: r1(b.offH), node: bar(r1(b.offH), maxB) }, { v: m == null ? -1 : m, t: m == null ? '–' : m + ' min' }, { v: b.raises }, { v: b.raisedMin, node: bar(b.raisedMin, maxR, false, b.raisedMin ? hrs(b.raisedMin) + ' h' : '–') }, { v: b.maxBusy, t: b.maxBusy ? '+' + b.maxBusy : '–' }, { v: b.fix, t: b.fix || '–' }, { v: b.fail, node: b.fail ? el('span', 'pill red', String(b.fail)) : document.createTextNode('–') }]; }),
       { sort: 2 }));
     void maxR;
     g.appendChild(c2);

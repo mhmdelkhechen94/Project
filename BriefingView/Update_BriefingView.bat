@@ -2,7 +2,7 @@
 setlocal EnableExtensions EnableDelayedExpansion
 title Briefing View - safe update
 rem ==========================================================================
-rem  Briefing View safe update (4.41.0)
+rem  Briefing View safe update (4.63.0)
 rem  - Drag a BriefingView_*.zip onto this file, or double-click it to use the
 rem    newest BriefingView_*.zip in your Downloads folder.
 rem  - Saves a backup of the current code first (folder BriefingView_backups
@@ -10,6 +10,9 @@ rem    next to this folder).
 rem  - Never touches the sync folder, toters-links.json or this .bat file.
 rem  - Copies manifest.json LAST, so PCs only reload when every file is there.
 rem  - "Update_BriefingView.bat rollback" puts the last backup back.
+rem  - 4.63.0: refuses a broken / empty zip (the main files must be there and
+rem    not empty), stops if the backup fails, and if a copy fails halfway it
+rem    puts the old files back by itself.
 rem ==========================================================================
 set "EXT=%~dp0"
 if "%EXT:~-1%"=="\" set "EXT=%EXT:~0,-1%"
@@ -20,7 +23,20 @@ if not exist "%EXT%\manifest.json" (
   goto :end
 )
 
-if /i "%~1"=="rollback" goto :rollback
+if /i "%~1"=="rollback" goto rem ---- a copy failed halfway: put the backup back by itself (4.63.0) ----
+:undo
+echo.
+echo  Putting the old files back from %BKDIR% ...
+call :restore "%BKDIR%"
+if errorlevel 1 (
+  echo  Could NOT put every old file back. Run again when the drive is reachable:
+  echo     Update_BriefingView.bat rollback
+) else (
+  echo  Old version back. Nothing changed. Try the update again later.
+)
+goto :clean
+
+:rollback
 
 set "ZIP=%~1"
 if not defined ZIP (
@@ -58,10 +74,24 @@ set "SRC=%TMP1%"
 if not exist "%SRC%\manifest.json" (
   for /d %%D in ("%TMP1%\*") do if exist "%%D\manifest.json" set "SRC=%%D"
 )
-set /a NC=0
-for %%A in ("%SRC%\*.js" "%SRC%\*.html" "%SRC%\*.css" "%SRC%\manifest.json") do set /a NC+=1
-if !NC! EQU 0 (
-  echo The zip has no Briefing View files in it. Nothing changed.
+rem 4.63.0: the main files must all be there and not empty (a cut download has
+rem missing or 0-byte files). Before, a zip with nothing in it still passed.
+set "BAD="
+for %%R in (manifest.json background.js briefing.js log.js sync.js sync.html) do (
+  if not exist "%SRC%\%%R" (
+    set "BAD=!BAD! %%R"
+  ) else (
+    for %%Z in ("%SRC%\%%R") do if %%~zZ EQU 0 set "BAD=!BAD! %%R(empty)"
+  )
+)
+if defined BAD (
+  echo The zip is broken or incomplete. Missing or empty:!BAD!
+  echo Nothing changed. Download the zip again.
+  goto :clean
+)
+findstr /c:"\"version\"" "%SRC%\manifest.json" >nul
+if errorlevel 1 (
+  echo The manifest.json in the zip has no version. Nothing changed. Download the zip again.
   goto :clean
 )
 
@@ -74,6 +104,20 @@ for %%E in (js html css json png ps1 vbs) do (
   for %%F in ("%EXT%\*.%%E") do (
     if /i not "%%~nxF"=="toters-links.json" copy /y "%%F" "%BKDIR%\" >nul
   )
+)
+for /d %%D in ("%EXT%\*") do (
+  if /i not "%%~nxD"=="sync" xcopy /e /i /y /q "%%D" "%BKDIR%\%%~nxD" >nul
+)
+rem 4.63.0: no update without a good backup
+if not exist "%BKDIR%\manifest.json" (
+  echo  The backup could not be saved in %BK%
+  echo  Nothing changed. Is the shared drive reachable / not full?
+  goto :clean
+)
+if not exist "%BKDIR%\background.js" (
+  echo  The backup could not be saved in %BK%
+  echo  Nothing changed. Is the shared drive reachable / not full?
+  goto :clean
 )
 echo  Backup saved: %BKDIR%
 
@@ -94,8 +138,7 @@ for %%F in ("%SRC%\*.*") do (
     copy /y "%%F" "%EXT%\" >nul
     if errorlevel 1 (
       echo  FAILED to copy !N! - is the shared drive reachable? Nothing else will be copied.
-      echo  Put the old files back with: Update_BriefingView.bat rollback
-      goto :clean
+      goto :undo
     )
     set /a COPIED+=1
     echo  Copied !N!
@@ -104,6 +147,10 @@ for %%F in ("%SRC%\*.*") do (
 for /d %%D in ("%SRC%\*") do (
   if /i not "%%~nxD"=="sync" (
     xcopy /e /i /y /q "%%D" "%EXT%\%%~nxD" >nul
+    if errorlevel 1 (
+      echo  FAILED to copy folder %%~nxD. Nothing else will be copied.
+      goto :undo
+    )
     echo  Copied folder %%~nxD
   )
 )
@@ -111,6 +158,10 @@ for /d %%D in ("%SRC%\*") do (
 rem ---- manifest last ----
 if defined HASMAN (
   copy /y "%SRC%\manifest.json" "%EXT%\manifest.json" >nul
+  if errorlevel 1 (
+    echo  FAILED to copy manifest.json.
+    goto :undo
+  )
   for /f "tokens=2 delims=:, " %%V in ('findstr /c:"\"version\"" "%EXT%\manifest.json"') do set "NEWV=%%~V"
   echo.
   echo  Done: !COPIED! file^(s^) + manifest. Version %OLDV% -^> !NEWV!
@@ -132,12 +183,32 @@ if not defined LAST (
 echo  Put back: %LAST%
 choice /c YN /m "Continue"
 if errorlevel 2 goto :end
-for %%F in ("%LAST%\*.*") do (
-  if /i not "%%~nxF"=="manifest.json" copy /y "%%F" "%EXT%\" >nul
+call :restore "%LAST%"
+if errorlevel 1 (
+  echo  Some files could NOT be put back. Is the shared drive reachable? Run rollback again.
+) else (
+  echo  Done. Every PC goes back to the old version within about a minute.
 )
-copy /y "%LAST%\manifest.json" "%EXT%\manifest.json" >nul
-echo  Done. Every PC goes back to the old version within about a minute.
 goto :end
+
+rem ---- copy a backup folder back: files, folders, manifest last ----
+rem  errorlevel 1 = something failed
+:restore
+set "RFAIL="
+for %%F in ("%~1\*.*") do (
+  if /i not "%%~nxF"=="manifest.json" (
+    copy /y "%%F" "%EXT%\" >nul
+    if errorlevel 1 set "RFAIL=1"
+  )
+)
+for /d %%D in ("%~1\*") do (
+  xcopy /e /i /y /q "%%D" "%EXT%\%%~nxD" >nul
+  if errorlevel 1 set "RFAIL=1"
+)
+copy /y "%~1\manifest.json" "%EXT%\manifest.json" >nul
+if errorlevel 1 set "RFAIL=1"
+if defined RFAIL exit /b 1
+exit /b 0
 
 :clean
 if defined TMP1 rd /s /q "%TMP1%" >nul 2>&1

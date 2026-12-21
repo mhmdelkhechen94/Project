@@ -24,6 +24,16 @@
     return Promise.all(ws).then(function () { return out; });
   }
   function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  /* 4.63.0: names are matched the SAME way the helpers match them when they turn items off/on
+     (toters.js key / weevi.js key): emojis and curly quotes ignored on Toters; accents, quotes and signs
+     ignored on Weevi. Before, the check compared plain lowercase names, so an item the helper found
+     ("Éclair" = "Eclair") showed as "not found" in the check. Keep in step with toters.js / weevi.js. */
+  function tkey(s) { return norm(String(s == null ? '' : s).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, '')).replace(/[\u2018\u2019\u02BC`´]/g, "'").toLowerCase(); }
+  function fold(s) { s = String(s == null ? '' : s); try { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { return s; } }
+  function wkey(s) {
+    return norm(fold(s)).toLowerCase().replace(/[‘’ʼ`´]/g, "'").replace(/'n'/g, ' n ')
+      .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
   function lsJson(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 
   function getJson(url, headers, ms) {
@@ -74,7 +84,7 @@
           si.data.forEach(function (x) {
             var name = norm(x.item && x.item.ref);
             if (!name) return;
-            var k = name.toLowerCase(), now = stateOf(x);
+            var k = tkey(name), now = stateOf(x);
             var was = items[k];
             // same name twice (two categories): ON wins, then OFF, then hidden
             if (!was || now === 'on' || (now === 'off' && was.s === 'hidden')) items[k] = { n: name, s: now, id: x.item_id };
@@ -98,16 +108,16 @@
         var mods = {};
         var want = Array.isArray(st.mods) ? st.mods.slice(0, 40) : [];
         var byItem = {};
-        want.forEach(function (m) { if (m && m.item) (byItem[norm(m.item).toLowerCase()] = byItem[norm(m.item).toLowerCase()] || []).push(m); });
+        want.forEach(function (m) { if (m && m.item) (byItem[tkey(m.item)] = byItem[tkey(m.item)] || []).push(m); });
         var names = Object.keys(byItem).filter(function (n) { return items[n] && items[n].id; });   // not sold in this store: skip
         var answers = await pool(names, 2, function (n) { return getJson(TOTERS_API + '/items/' + items[n].id + '/addons?store_id=' + sid, H); });
         names.forEach(function (n, i) {
           var a = answers[i];
           var groups = (a && a.data && a.data.item && a.data.item.addon_groups) || [];
           byItem[n].forEach(function (m) {
-            var g = groups.filter(function (x) { return norm(x.ref).toLowerCase() === norm(m.group).toLowerCase(); })[0];
-            var o = g && (g.addon_options || []).filter(function (x) { return norm(x.ref).toLowerCase() === norm(m.option).toLowerCase(); })[0];
-            if (o) mods[[m.item, m.group, m.option].map(function (v) { return norm(v).toLowerCase(); }).join('|')] = stateOf(o);
+            var g = groups.filter(function (x) { return tkey(x.ref) === tkey(m.group); })[0];
+            var o = g && (g.addon_options || []).filter(function (x) { return tkey(x.ref) === tkey(m.option); })[0];
+            if (o) mods[[m.item, m.group, m.option].map(tkey).join('|')] = stateOf(o);
           });
         });
         var out = {};
@@ -141,14 +151,14 @@
       function list(s) { return String(s || '').split(',').map(norm).filter(Boolean); }
       var products = {}, options = {};
       ((p && p.Data) || []).forEach(function (x) {
-        var t = norm(x.title).toLowerCase();
+        var t = wkey(x.title);
         if (!t || x.isPublished === false) return;       // unpublished copy: not on the menu, never touched
         var so = list(x.soldOutInBranches), na = list(x.notAvailableInBranches);
         var was = products[t];
         products[t] = was ? { so: was.so.filter(function (b) { return so.indexOf(b) >= 0; }), na: was.na } : { so: so, na: na };
       });
       ((o && o.Data) || []).forEach(function (x) {
-        var t = norm(x.title).toLowerCase();
+        var t = wkey(x.title);
         if (!t || x.isPublished === false) return;
         var na = list(x.notAvailableInBranches);
         options[t] = options[t] ? options[t].filter(function (b) { return na.indexOf(b) >= 0; }) : na;

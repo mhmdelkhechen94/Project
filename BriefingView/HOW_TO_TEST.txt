@@ -1,4 +1,4 @@
-BRIEFING VIEW 4.40.0 - HOW TO TEST (test page, safe mode, live tests)
+BRIEFING VIEW 4.63.0 - HOW TO TEST (test page, safe mode, live tests)
 =====================================================================
 
 THE TEST PAGE
@@ -29,11 +29,26 @@ A SAFE LIVE TEST (what we did on 9 Dec 2026)
    then "Export step log". Nothing changes.
 3. Safe mode OFF: turn one ingredient off, check both sites, then a 68 (back in stock)
    line first in the snapshot -> Turn on, check both sites again.
-4. Delivery time: a "Time Given ... 'NNmin'" line -> Sync delivery times -> check Weevi
-   (Busy ticked, zones +N) -> a snapshot without the line -> Sync again -> back to normal.
+4. Delivery time: a "Time Given ... 'NNmin'" line -> Sync delivery times -> check Weevi.
+   Weevi gets the EXACT time (the add / remove box stays empty):
+   - RD and DD: Weevi = briefing time + 5 (briefing 35 = Weevi 40). BT: the same number.
+   - A time from the lead brand (linked branch) is ADDED to the branch's own time.
+   - Busy is ticked while a time is raised. A zone Weevi refuses is left alone for 6 hours.
+   Then a snapshot without the line -> Sync again -> every zone back to its normal time.
 5. Export the log (test page -> Export step log) and keep it with your notes.
 
 AFTER A TEST
 - Restore the real toters-links.json if you used a test copy.
 - Remove a test copy of the extension from chrome://extensions on that PC.
-- Run full check on the Health panel: everything green again.
+- Run full check on the Health panel: everything green again (the tiles Briefing /
+  Delivery times / Items / Night run all OK).
+
+WHEN SEVERAL BRANCHES ARE 86 AT ONCE (auto PC, 4.63.0)
+- Toters and Weevi now work in parallel: a branch that needs only Weevi does not wait for
+  another branch's Toters job to finish (and the other way round). Each tab still does one
+  job at a time. Test: 86 an item in two branches of different brands, one linked to Weevi
+  only; in the step log its "auto-run" line comes before the other branch's Toters finished.
+
+TESTS FOR DEVELOPERS (no PC needed, Node only)
+- tools/sim-delivery-time.js     delivery time engine: 16 scenarios, all must say PASS.
+- tools/live-test/run-live.js    the extension in Chrome against a fake Weevi page.
